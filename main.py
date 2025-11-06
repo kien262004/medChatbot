@@ -1,15 +1,10 @@
-from langchain_google_vertexai import ChatVertexAI
-from src.config.config import *
+from query.router.router import Router
 
-def get_llm():
-    return ChatVertexAI(
-        model="gemini-2.5-flash",
-        project=VERTEXAI_PROJECT_ID,
-        location=VERTEXAI_LOCATION,
-        api_key=VERTEXAI_API_KEY,
-    )
+router = Router()
 
-if __name__ == "__main__":
-    llm = get_llm()
-    response = llm.invoke("Xin chào, bạn có hoạt động không?")
-    print(response)
+router_result = router.route("Tôi bị đau bụng thì nên dùng thuốc gì?")
+
+if router_result.datasource == "medical_knowledge":
+    print("Routed to Medical Knowledge Base")
+elif router_result.datasource == "store_database":
+    print("Routed to Store Database")

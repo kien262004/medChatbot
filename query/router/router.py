@@ -1,6 +1,8 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 from langchain_core.prompts import ChatPromptTemplate
+from ..core import get_llm
+from ..prompt_templates import ROUTER_SYSTEM_PROMPT, ROUTER_HUMAN_PROMPT
 
 import logging
 
@@ -27,8 +29,8 @@ class Router:
 
         return ChatPromptTemplate.from_messages(
             [
-                ("system", ROUTER_SYSTEM),
-                ("human", ROUTER_HUMAN),
+                ("system", ROUTER_SYSTEM_PROMPT),
+                ("human", ROUTER_HUMAN_PROMPT),
             ]
         )
 
@@ -39,8 +41,8 @@ class Router:
             return result
         except Exception as e:
             logger.error(f"Error in routing: {e}")
-            # Default to general knowledge if routing fails
+            # Default to medical knowledge if routing fails
             return RouteQuery(
-                datasource="general_knowledge",
+                datasource="medical_knowledge",
                 reasoning="Fallback due to routing error",
             )
