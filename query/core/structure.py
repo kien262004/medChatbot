@@ -1,0 +1,22 @@
+from typing import Literal
+from pydantic import BaseModel, Field
+
+class RouteQuery(BaseModel):
+    """Route a user query to the appropriate data source."""
+
+    datasource: Literal["medical_knowledge", "store_database"] = Field(
+        ...,
+        description="Route to store_database for sales-related queries or medical_knowledge for medical queries",
+    )
+    reasoning: str = Field(..., description="Brief for the decision")
+
+class AnswerQuery(BaseModel):
+    """Answer a user query with context."""
+
+    answer: str = Field(..., description="The answer to the user's query based on the provided context")
+    source: str = Field(..., description="The source of the information used to answer the query")
+
+class RephraseQuery(BaseModel):
+    """Rephrase a user query for better retrieval."""
+
+    rephrased_question: str = Field(..., description="The rephrased version of the user's query")

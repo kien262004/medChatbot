@@ -1,22 +1,11 @@
 from typing import Literal
-from pydantic import BaseModel, Field
 from langchain_core.prompts import ChatPromptTemplate
-from ..core import get_llm
+from ..core import get_llm, RouteQuery
 from ..prompt_templates import ROUTER_SYSTEM_PROMPT, ROUTER_HUMAN_PROMPT
 
 import logging
 
 logger = logging.getLogger(__name__)
-
-class RouteQuery(BaseModel):
-    """Route a user query to the appropriate data source."""
-
-    datasource: Literal["medical_knowledge", "store_database"] = Field(
-        ...,
-        description="Route to store_database for sales-related queries or medical_knowledge for medical queries",
-    )
-    reasoning: str = Field(..., description="Brief for the decision")
-
 
 class Router:
     def __init__(self):

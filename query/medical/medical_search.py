@@ -1,8 +1,17 @@
-from ddgs import DDGS
 import requests
-from playwright.sync_api import sync_playwright
+import numpy as np
+from ddgs import DDGS
 from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
+from langchain_core.documents import Document
+from langchain_community.vectorstores import FAISS
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from query.core.structure import RouteQuery
 
+from ..core import AnswerQuery, get_llm
+from ..prompt_templates import MEDICAL_ANSWER_PROMPT, MEDICAL_SYSTEM_PROMPT
 
 def web_search(query: str, max_results: int = 5):
     with DDGS() as ddgs:
@@ -25,7 +34,7 @@ def crawl_page(url: str) -> str:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.goto(url, timeout=10000)  # timeout 10s
+        page.goto(url, timeout=5000)  # timeout 10s
         content = page.content()
         browser.close()
 
@@ -35,34 +44,95 @@ def crawl_page(url: str) -> str:
     return text
 
 class WebSearchCrawler:
-    def __init__(self, query: str, max_results: int = 5):
-        self.query = query
+    def __init__(self, max_results: int = 5):
         self.max_results = max_results
-        self.results = []
 
-    def search(self):
-        self.results = web_search(self.query, self.max_results)
+    def search(self, query: str):
+        results = web_search(query, self.max_results)
+        return results
 
-    def crawl(self):
-        for url in self.results:
+    def crawl(self, results):
+        crawled_texts = {}
+        for url in results:
             text = crawl_page(url)
-            print(text)
+            crawled_texts[url] = text
+        return crawled_texts
+
+    def search_and_crawl(self, query: str):
+        results = self.search(query)
+        if not results:
+            print("No search results found.")
+            return {}
+        crawled_texts = self.crawl(results)
+        return crawled_texts
+    
+class WebInfoRetriever:
+    def __init__(self, top_k: int = 5, threshold: float = 0.1):
+        self.splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=50)
+        self.embedder = HuggingFaceEmbeddings(model_name="AITeamVN/Vietnamese_Embedding_v2")
+        self.top_k = top_k
+        self.threshold = threshold
+
+    def chunk_text(self, text: str):
+        chunks = self.splitter.split_text(text)
+        return chunks
+    
+    def retrieve(self, contexts: dict):
+        relevant_chunks = []
+        for url, text in contexts.items():
+            chunks = self.chunk_text(text)
+            for i, chunk in enumerate(chunks):
+                doc = Document(
+                    page_content=chunk,
+                    metadata={"source": url, "chunk_id": i}
+                )
+                relevant_chunks.append(doc)
+        vectorstore = FAISS.from_documents(relevant_chunks, self.embedder)
+        retriever = vectorstore.as_retriever(search_kwargs={"k": self.top_k})
+        return retriever
+
 
 
 class MedicalSearch:
-    def __init__(self, query: str, max_results: int = 5):
-        self.query = query
+    def __init__(self, max_results: int = 3):
+        self.llm = get_llm()
+        self.prompt = self._create_prompt()
+        self.structured_llm = self.llm.with_structured_output(AnswerQuery)
         self.max_results = max_results
-        self.results = []
+        self.web_crawler = WebSearchCrawler(max_results=self.max_results)
+        self.info_retriever = WebInfoRetriever()
+        self.search_chain = self.prompt | self.structured_llm
+        
+    def _create_prompt(self):
+        return ChatPromptTemplate.from_messages([
+                ("system", MEDICAL_SYSTEM_PROMPT),
+                ("human", MEDICAL_ANSWER_PROMPT),
+            ])
 
-    def search_and_crawl(self):
-        urls = web_search(self.query, self.max_results)
-        crawled_texts = []
-        for url in urls:
-            try:
-                text = crawl_page(url)
-                crawled_texts.append((url, text))
-            except Exception as e:
-                print(f"Error crawling {url}: {e}")
-        self.results = crawled_texts
-        return self.results
+    def answer_query(self, query: str, context: str):
+        print("Context for answering query:")
+        print(context)
+        print("Answering query...")
+        response = self.search_chain.invoke({"query": query, "context": context})
+        return response
+
+
+    def answer(self, query: str):
+        web_infos = self.web_crawler.search_and_crawl(query)
+        retriever = self.info_retriever.retrieve(web_infos)
+        relevant_docs = retriever.invoke(query)
+        print(f"Found {len(relevant_docs)} relevant documents.")
+        combined_context = "\n\n".join(
+            f"[Nguồn: {doc.metadata.get('source', 'unknown')}] {doc.page_content}"
+            for doc in relevant_docs
+        )
+        return self.answer_query(query, combined_context)
+
+if __name__ == "__main__":
+    medical_search = MedicalSearch(max_results=3)
+    query = "thông tin thuốc Xương Khớp?"
+    results = medical_search.answer(query)
+    print("Kết quả tìm kiếm và trả lời:")
+    print(results.answer)
+    print("Nguồn:")
+    print(results.source)

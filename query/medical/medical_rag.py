@@ -1,18 +1,23 @@
+from http import client
+import numpy as np
 from qdrant_client import models
 from qdrant_client.http.models import ScoredPoint
+from sentence_transformers import SentenceTransformer
 from ..core import get_rag_client
 
 class MedicalRAG:
-    def __init__(self, cfg):
+    def __init__(self):
         self.rag_client = get_rag_client()
-        self.collection_name = cfg.RAG_COLLECTION_NAME
-        self.model_name = cfg.RAG_EMBEDDING_MODEL_NAME
-        self.limit = cfg.RAG_LIMIT_RESULTS
+        self.collection_name = "longchau_drug_rag"
+        # self.model_name = cfg.RAG_EMBEDDING_MODEL_NAME
+        self.model = SentenceTransformer("AITeamVN/Vietnamese_Embedding_v2")
+        self.limit = 5
         
-    def query(self, query: str) -> list[ScoredPoint]:
-        results = self.rag_client.query_points(
+    def query(self, query: str):
+        embeddings = self.model.encode([query], convert_to_numpy=True).tolist()[0]
+        hits = self.rag_client.search(
             collection_name=self.collection_name,
-            query=models.Document(text=query, model=self.model_name),
-            limit=self.limit,
+            query_vector=embeddings,
+            limit=self.limit
         )
-        return results
+        return hits
