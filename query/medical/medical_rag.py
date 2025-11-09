@@ -6,11 +6,11 @@ from sentence_transformers import SentenceTransformer
 from ..core import get_rag_client
 
 class MedicalRAG:
-    def __init__(self):
+    def __init__(self, embedder):
         self.rag_client = get_rag_client()
         self.collection_name = "longchau_drug_rag"
         # self.model_name = cfg.RAG_EMBEDDING_MODEL_NAME
-        self.model = SentenceTransformer("AITeamVN/Vietnamese_Embedding_v2")
+        self.model = embedder
         self.limit = 5
         
     def query(self, query: str):

@@ -2,7 +2,7 @@ import requests
 import numpy as np
 from ddgs import DDGS
 from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError, Error as PlaywrightError
 from langchain_core.documents import Document
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -30,13 +30,18 @@ def clean_text(soup):
     clean = "\n".join(lines)
     return clean
 
-def crawl_page(url: str) -> str:
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(url, timeout=5000)  # timeout 10s
-        content = page.content()
-        browser.close()
+def crawl_page(url: str, timeout: int = 10000) -> str:
+    try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                page = browser.new_page()
+                page.goto(url, timeout=timeout)
+                content = page.content()
+                browser.close()
+                return content
+    except (PlaywrightError, TimeoutError) as e:
+        print(f"[WARN] Không thể truy cập {url}: {e}")
+        return ""
 
     # Dùng BeautifulSoup để extract text
     soup = BeautifulSoup(content, "html.parser")
@@ -87,6 +92,9 @@ class WebInfoRetriever:
                     metadata={"source": url, "chunk_id": i}
                 )
                 relevant_chunks.append(doc)
+        if not relevant_chunks:
+            print("No relevant chunks found.")
+            return None
         vectorstore = FAISS.from_documents(relevant_chunks, self.embedder)
         retriever = vectorstore.as_retriever(search_kwargs={"k": self.top_k})
         return retriever
@@ -110,8 +118,6 @@ class MedicalSearch:
             ])
 
     def answer_query(self, query: str, context: str):
-        print("Context for answering query:")
-        print(context)
         print("Answering query...")
         response = self.search_chain.invoke({"query": query, "context": context})
         return response
@@ -120,6 +126,8 @@ class MedicalSearch:
     def answer(self, query: str):
         web_infos = self.web_crawler.search_and_crawl(query)
         retriever = self.info_retriever.retrieve(web_infos)
+        if not retriever:
+            return AnswerQuery(answer="Xin lỗi, tôi không tìm thấy thông tin phù hợp để trả lời câu hỏi của bạn.", source="Không có nguồn.")
         relevant_docs = retriever.invoke(query)
         print(f"Found {len(relevant_docs)} relevant documents.")
         combined_context = "\n\n".join(

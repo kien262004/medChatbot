@@ -20,3 +20,8 @@ class RephraseQuery(BaseModel):
     """Rephrase a user query for better retrieval."""
 
     rephrased_question: str = Field(..., description="The rephrased version of the user's query")
+
+class SummarizeQuery(BaseModel):
+    """Summarize a long text into a concise summary."""
+
+    summary: str = Field(..., description="A concise summary of the provided text")

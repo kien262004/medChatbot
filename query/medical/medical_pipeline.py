@@ -1,24 +1,26 @@
 from langchain_core.prompts import ChatPromptTemplate
 
-from ..core import get_llm, AnswerQuery, RephraseQuery
+from ..core import get_llm, get_embedding_model, get_memory_store, AnswerQuery, RephraseQuery
 from .medical_rag import MedicalRAG
 from .medical_search import MedicalSearch
-from ..prompt_templates import MEDICAL_REPHRASE_PROMPT, MEDICAL_ANSWER_PROMPT, MEDICAL_SYSTEM_PROMPT
+from ..prompt_templates import MEDICAL_REPHRASE_PROMPT, MEDICAL_ANSWER_PROMPT, MEDICAL_SYSTEM_PROMPT, MEDICAL_HISTORY_PROMPT
 
 
 
 class MedicalPipeline:
     def __init__(self):
         self.llm = get_llm()
-        self.similarity_threshold = 0.5 
-        self.medical_rag = MedicalRAG()
-        self.medical_search = MedicalSearch()
+        self.similarity_threshold = 0.55
+        self.embedder = get_embedding_model(model_name="AITeamVN/Vietnamese_Embedding_v2")
+        self.medical_rag = MedicalRAG(embedder=self.embedder)
+        self.medical_search = MedicalSearch(max_results=3)
         self._init_prompt()
         self._init_chains()
     
     def _init_prompt(self):
         self.rephrase_prompt = ChatPromptTemplate.from_messages([
                 ("system", MEDICAL_SYSTEM_PROMPT),
+                ("system", MEDICAL_HISTORY_PROMPT),
                 ("human", MEDICAL_REPHRASE_PROMPT),
             ])
         self.answer_prompt = ChatPromptTemplate.from_messages([
@@ -36,9 +38,9 @@ class MedicalPipeline:
         results = self.answer_chain.invoke({"query": query, "context": context})
         return results
 
-    def process_medical_rephrase(self, query: str) -> RephraseQuery:
+    def process_medical_rephrase(self, query: str) -> str:
         results = self.rephrase_chain.invoke({"query": query})
-        return results
+        return results.rephrased_question
 
     def query(self, user_query, max_attempts: int = 3) -> AnswerQuery:
         query = user_query
@@ -57,5 +59,6 @@ class MedicalPipeline:
             print(f"DEBUG: Rephrased: {rephrased}")
             query = rephrased
 
+        result = self.medical_search.answer(user_query)
         # 4. If still not met after 3 attempts
-        return "Xin lỗi, tôi không thể tìm thấy thông tin phù hợp về thuốc bạn hỏi."
+        return result
