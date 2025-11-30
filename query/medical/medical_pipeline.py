@@ -1,6 +1,6 @@
 from langchain_core.prompts import ChatPromptTemplate
 
-from ..core import get_llm, get_embedding_model, get_memory_store, AnswerQuery, RephraseQuery
+from ..core import get_llm, get_embedding_model, AnswerQuery, RephraseQuery
 from .medical_rag import MedicalRAG
 from .medical_search import MedicalSearch
 from ..prompt_templates import MEDICAL_REPHRASE_PROMPT, MEDICAL_ANSWER_PROMPT, MEDICAL_SYSTEM_PROMPT, MEDICAL_HISTORY_PROMPT
@@ -34,7 +34,7 @@ class MedicalPipeline:
         self.rephrase_chain = self.rephrase_prompt | self.structured_llm_rephrase
         self.answer_chain = self.answer_prompt | self.structured_llm_answer
 
-    def process_medical_answer(self, query: str, context: list = []) -> AnswerQuery:
+    def process_medical_answer(self, query: str, context: str = "") -> AnswerQuery:
         results = self.answer_chain.invoke({"query": query, "context": context})
         return results
 

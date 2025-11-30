@@ -39,3 +39,16 @@ class EvalAnswer(BaseModel):
     score: float = Field(..., description="Quality score from 0.0 to 1.0")
     reasoning: str = Field(..., description="Explanation of the evaluation")
     should_retry: bool = Field(..., description="Whether to retry generating the answer (True) or proceed to web search (False)")
+
+class SummaryAnswer(BaseModel):
+    """Summarize multiple answers into a single comprehensive answer."""
+
+    summary: str = Field(..., description="The summarized and consolidated answer from multiple sources")
+    sources: list[str] = Field(..., description="List of sources used in the summary")
+
+class FinalAnswer(BaseModel):
+    """Final answer to return to the user."""
+
+    answer: str = Field(..., description="The final answer to the user's query")
+    sources: list[str] = Field(..., description="List of sources used")
+    confidence: float = Field(..., description="Confidence score from 0.0 to 1.0")
