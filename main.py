@@ -1,98 +1,119 @@
+from query.core import get_llm
+from pydantic import BaseModel
+from typing import List, Optional
+import ast
+
+class QueryPlan(BaseModel):
+    sql: str
+    need_chart: bool
+    chart_type: Optional[str] = None   # line | bar | pie
+    x: Optional[str] = None
+    y: Optional[str] = None
+    title: Optional[str] = None
+
+from langchain_core.prompts import ChatPromptTemplate
+
+prompt = ChatPromptTemplate.from_template("""
+Bạn là một Data Analyst chuyên SQL MySQL.
+
+Schema database:
+{schema}
+
+Nhiệm vụ:
+- Sinh câu SQL hợp lệ dựa trên schema trên
+- KHÔNG bịa bảng hoặc cột không tồn tại
+- CHỈ dùng SELECT
+
+Sau đó quyết định:
+- Có cần vẽ biểu đồ không
+- Nếu có: loại biểu đồ, trục x, y, tiêu đề
+
+Câu hỏi người dùng:
+{question}
+""")
+
+
+llm = get_llm('openai-oss')
+llm = llm.with_structured_output(QueryPlan)
+
 from langchain_community.utilities import SQLDatabase
-from langchain_experimental.sql import SQLDatabaseChain
 
 db = SQLDatabase.from_uri(
     "mysql+mysqlconnector://root:123456@localhost:3306/datait3170"
 )
 
-from langchain.tools import tool
-import matplotlib.pyplot as plt
+from langchain_core.tools import tool
 import pandas as pd
-import io
+import matplotlib.pyplot as plt
 import numpy as np
+import io
 import cv2
-import json
-import ast
 
 @tool
-def plot_chart_cv2(json_payload: str):
+def plot_chart(payload: dict):
     """
-    Vẽ biểu đồ bằng matplotlib → trả ảnh numpy (HIỂN THỊ BẰNG CV2).
-    Input: json string dạng:
-    {
-        "data": [...],
-        "x": "column_x",
-        "y": "column_y",
-        "title": "optional"
-    }
+    Vẽ biểu đồ từ dữ liệu SQL.
+
+    payload:
+      chart_type: line | bar | pie
+      data: list[dict]
+      x: cột trục x
+      y: cột trục y
+      title: tiêu đề (optional)
     """
-    try:
-        print(json_payload)
-        payload = json.loads(json_payload)
-        # payload = ast.literal_eval(json_payload)
-        print(payload)
-        data = payload["data"]
-        x = payload["x"]
-        y = payload["y"]
-        title = payload.get("title", "Biểu đồ")
+    df = pd.DataFrame(payload["data"])
+    plt.figure(figsize=(8, 5))
 
-        df = pd.DataFrame(data)
+    if payload["chart_type"] == "line":
+        plt.plot(df[payload["x"]], df[payload["y"]])
+    elif payload["chart_type"] == "bar":
+        plt.bar(df[payload["x"]], df[payload["y"]])
+    elif payload["chart_type"] == "pie":
+        plt.pie(df[payload["y"]], labels=df[payload["x"]], autopct="%1.1f%%")
 
-        plt.figure(figsize=(8,5))
-        plt.plot(df[x], df[y])
-        plt.title(title)
-        plt.xlabel(x)
-        plt.ylabel(y)
+    plt.title(payload.get("title", "Biểu đồ"))
 
-        buffer = io.BytesIO()
-        plt.savefig(buffer, format="png")
-        plt.close()
-        buffer.seek(0)
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png", bbox_inches="tight")
+    plt.close()
 
-        arr = np.frombuffer(buffer.getvalue(), dtype=np.uint8)
-        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        return img
-    except Exception as e:
-        print("INVALID JSON:", e)
-        print("RAW:", json_payload)
+    return cv2.imdecode(
+        np.frombuffer(buf.getvalue(), np.uint8),
+        cv2.IMREAD_COLOR
+    )
+    
+from sqlalchemy import text
 
 
-from langchain.tools import Tool
+def run(question: str):
+    # 1. LLM lập kế hoạch
+    chain = prompt | llm
+    plan = chain.invoke({
+        "question": question,
+        "schema": db.get_table_info()
+    })
 
-plot_tool = Tool(
-    name="plot_chart_cv2",
-    func=plot_chart_cv2,
-    description="Vẽ biểu đồ và trả về ảnh để hiển thị bằng OpenCV"
-)
+    with db._engine.connect() as conn:
+        result = conn.execute(text(plan.sql))
+        df = pd.DataFrame(result.fetchall(), columns=result.keys())
 
+    if not plan.need_chart:
+        return df
 
-from langchain.agents import initialize_agent
-from langchain_community.agent_toolkits.sql.base import create_sql_agent
-from langchain.agents.agent_types import AgentType
-from query.core import get_llm
+    return plot_chart.invoke({
+        "payload": {
+            "chart_type": plan.chart_type,
+            "data": df.to_dict("records"),
+            "x": df.columns[0],
+            "y": df.columns[1],
+            "title": plan.title
+        }}
+    )
 
-llm = get_llm()
+result = run("Vẽ thống kê ngày đến phòng khám của khách sử dụng phòng khám nhiều nhất")
 
-sql_agent = create_sql_agent(
-    llm=llm,
-    db=db,
-    agent_type=AgentType.OPENAI_FUNCTIONS,
-    verbose=True
-)
-
-agent = initialize_agent(
-    tools=sql_agent.tools + [plot_tool],
-    llm=llm,
-    agent_type=AgentType.OPENAI_FUNCTIONS,
-    verbose=True
-)
-
-response = agent.run("Vẽ Thống kê số lượt của từng khách sử dụng phòng khám")
-print(response)
-
-# import ast
-
-# dict_str = '{"chart_type\": "bar", "title": "Thống kê số lượt sử dụng phòng khám của từng khách", "x_label": "Tên khách hàng", "y_label": "Số lượt khám", "data": [{"label": "Nguyễn Văn A", "value": 10}, {"label": "Trần Thị B", "value": 4}, {"label": "Lê Văn C", "value": 2}, {"label": "Nguyễn Văn C", "value": 1}]}'
-# payload = ast.literal_eval(dict_str)
-
-# print(payload)
+if isinstance(result, np.ndarray):
+    cv2.imshow("Chart", result)
+    cv2.waitKey(0)
+else:
+    print(result)

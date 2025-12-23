@@ -1,4 +1,6 @@
-from query.core.llm import HistoryManager, get_llm
+from query.core import HistoryManager, get_llm, get_embedding_model, get_cross_encoder
+from query.medical.medical_rag import MedicalNativeRAG, MedicalRerankRAG
+from langchain_openai import ChatOpenAI
 
 # medical_search = MedicalSearch(max_results=3)
 # query = "thông tin thuốc Paracetamol?"
@@ -27,3 +29,11 @@ from query.core.llm import HistoryManager, get_llm
 
 # print(history.get_history("user1"))
 # print(history.get_history("user1"))
+
+embedder = get_embedding_model()
+reranker = get_cross_encoder()
+rag = MedicalRerankRAG(embedder, reranker)
+
+context = rag.query("Các loại thuốc tương tự Paracetamol")
+for con in context:
+    print(con)

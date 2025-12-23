@@ -17,7 +17,7 @@ class BasePipeline:
         return "\n".join(self.history[user_id])
 
     def summarize_history(self, user_id: str) -> str:
-        
+        pass
 
     def run(self, data):
         pass

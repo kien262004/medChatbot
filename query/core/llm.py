@@ -2,18 +2,34 @@ import os
 from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
 from ..prompt_templates.base import SUMMARIZE_HISTORY_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 from ..core.structure import SummarizeQuery
 
 
 load_dotenv()
 
-def get_llm(temperature: float = 0.3):
-    return ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash",
-        temperature=temperature,
-        google_api_key=os.getenv("GOOGLE_API_KEY"),
-    )
+def get_llm(type_model="gemini", temperature: float = 0.3):
+    if type_model == "gemini":
+        return ChatGoogleGenerativeAI(
+            model="gemini-2.5-flash-lite",
+            temperature=temperature,
+            google_api_key=os.getenv("GOOGLE_API_KEY"),
+        )
+    elif type_model == "openai-oss":
+        return ChatOpenAI(
+            model="gpt-oss-120b",
+            openai_api_base="https://api.cerebras.ai/v1",
+            openai_api_key=os.getenv("CEREBRAS_API_KEY"),
+            temperature=temperature,
+        )
+    elif type_model == "llama3":
+        return ChatOpenAI(
+            model="llama-3.3-70b",
+            openai_api_base="https://api.cerebras.ai/v1",
+            openai_api_key=os.getenv("CEREBRAS_API_KEY"),
+            temperature=temperature,
+        )
 
 class HistoryManager:
     def __init__(self, llm, max_length: int = 500):

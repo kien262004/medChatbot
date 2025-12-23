@@ -76,6 +76,12 @@ Nguyên tắc:
 - Đảm bảo thông tin chính xác và đầy đủ
 - Cung cấp nguồn tham khảo nếu có
 - Sử dụng ngôn ngữ phù hợp với người dùng Việt Nam
+
+Hãy trả lời theo ĐÚNG JSON format:
+{{
+  "answer": "...",
+  "source": "trích dẫn ngắn từ ngữ cảnh"
+}}
 """
 
 FINAL_ANSWER_HUMAN_PROMPT = """Hãy trình bày câu trả lời sau đây một cách rõ ràng và chuyên nghiệp cho người dùng:
@@ -88,3 +94,18 @@ Nguồn tham khảo: {sources}
 
 Hãy format lại câu trả lời để người dùng dễ hiểu nhất.
 """
+
+EVAL_PROMPT = """
+Câu hỏi: {query}
+
+Ngữ cảnh:
+{context}
+
+Câu trả lời:
+{answer}
+
+Đánh giá độc lập các tiêu chí sau:
+1. Faithfulness – câu trả lời có bám ngữ cảnh không?
+2. Context relevance – ngữ cảnh có liên quan không?
+3. Answer correctness – câu trả lời có đúng về y khoa không?"""
+

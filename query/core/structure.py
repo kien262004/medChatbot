@@ -52,3 +52,57 @@ class FinalAnswer(BaseModel):
     answer: str = Field(..., description="The final answer to the user's query")
     sources: list[str] = Field(..., description="List of sources used")
     confidence: float = Field(..., description="Confidence score from 0.0 to 1.0")
+    
+
+class FaithfulnessEval(BaseModel):
+    """
+    Đánh giá mức độ câu trả lời có dựa trên context hay không.
+    """
+    faithfulness: float = Field(
+        ...,
+        ge=0.0,
+        le=1.0,
+        description="Mức độ trung thực so với ngữ cảnh, từ 0 (hallucination) đến 1 (hoàn toàn dựa trên context)"
+    )
+    reason: str = Field(
+        ...,
+        description="Giải thích ngắn gọn lý do chấm điểm"
+    )
+    
+class ContextRelevanceEval(BaseModel):
+    """
+    Đánh giá mức độ liên quan và đầy đủ của context.
+    """
+    context_relevance: float = Field(
+        ...,
+        ge=0.0,
+        le=1.0,
+        description="Context có liên quan và đủ thông tin để trả lời câu hỏi hay không"
+    )
+    reason: str = Field(
+        ...,
+        description="Nhận xét ngắn gọn"
+    )
+
+class AnswerCorrectnessEval(BaseModel):
+    """
+    Đánh giá độ chính xác về mặt y khoa của câu trả lời.
+    """
+    correctness: int = Field(
+        ...,
+        ge=1,
+        le=5,
+        description="Độ chính xác y khoa: 1 (sai/nguy hiểm) đến 5 (đúng và đầy đủ)"
+    )
+    reason: str = Field(
+        ...,
+        description="Giải thích vì sao câu trả lời được chấm mức này"
+    )
+    
+class LLMEvalResult(BaseModel):
+    """
+    Kết quả đánh giá LLM cho một câu hỏi.
+    """
+    faithfulness: FaithfulnessEval
+    context_relevance: ContextRelevanceEval
+    correctness: AnswerCorrectnessEval
