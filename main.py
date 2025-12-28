@@ -1,10 +1,12 @@
-from query.router.router import Router
+from query.medical_query_pipeline import MedicalQueryPipeline
 
-router = Router()
+# Khởi tạo pipeline RAG
+pipeline = MedicalQueryPipeline(max_retries=3)
 
-router_result = router.route("Tôi bị đau bụng thì nên dùng thuốc gì?")
+# Xử lý câu hỏi người dùng
+user_query = "Tôi bị đau bụng thì nên dùng thuốc gì?"
+result = pipeline.process_query(user_query)
 
-if router_result.datasource == "medical_knowledge":
-    print("Routed to Medical Knowledge Base")
-elif router_result.datasource == "store_database":
-    print("Routed to Store Database")
+print(f"Câu trả lời: {result.answer}")
+print(f"Nguồn: {result.sources}")
+print(f"Độ tin cậy: {result.confidence:.2f}")
