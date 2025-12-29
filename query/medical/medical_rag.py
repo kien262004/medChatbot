@@ -78,3 +78,63 @@ class MedicalRerankRAG:
         reranked_hits = self.rerank(query, hits, limit2)
         return  reranked_hits
 
+class MedicalRerankUpdateRAG:
+    def __init__(self, embedder, reranker, chain):
+        self.rag_client = get_rag_client()
+        self.collection_name = os.getenv("COLLECTION_NAME")
+        self.embedder = embedder
+        self.reranker = reranker
+        self.chain = chain
+        self.limit = 20
+        self.top_k = 5
+
+    # -------------------------
+    # 1. Dense retrieval
+    # -------------------------
+    def retrieve(self, query: str, limit):
+        query_embedding = self.embedder.encode(
+            [query], convert_to_numpy=True
+        ).tolist()[0]
+
+        return self.rag_client.search(
+            collection_name=self.collection_name,
+            query_vector=query_embedding,
+            limit=limit
+        )
+        
+    # -------------------------
+    # 2. Re-ranking
+    # -------------------------
+    def rerank(self, query: str, hits, top_k=5):
+        if not hits:
+            return []
+
+        pairs = [(query, h.payload["text"]) for h in hits]
+        scores = self.reranker.predict(pairs)
+
+        scored_hits = []
+        for h, s in zip(hits, scores):
+            final_score = s + 0.2 * h.score
+            scored_hits.append((h, final_score))
+
+        scored_hits.sort(key=lambda x: x[1], reverse=True)
+        return [h for h, _ in scored_hits[:top_k]]
+
+    # -------------------------
+    # 3. Main query
+    # -------------------------
+    def query(self, query: str, limit1, limit2):
+        
+        res = self.chain.invoke({
+            'query': query
+        })
+        queries = res.queries
+        hits = []
+        for q in queries:
+            hits.extend(self.retrieve(q, limit=limit1))
+
+        if not hits:
+            return []
+
+        reranked_hits = self.rerank(query, hits, limit2)
+        return  reranked_hits

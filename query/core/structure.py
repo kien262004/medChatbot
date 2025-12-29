@@ -106,3 +106,9 @@ class LLMEvalResult(BaseModel):
     faithfulness: FaithfulnessEval
     context_relevance: ContextRelevanceEval
     correctness: AnswerCorrectnessEval
+    
+class SplitQueryEval(BaseModel):
+    """Viết lại query của user, tách thành các câu nhỏ hơn nếu cần thiếu"""
+
+    queries: list[str] = Field(..., description="Danh sách các câu trích xuất từ query của người dùng")
+    reasoning: str = Field(..., description="Giải thích lý do chia tách")

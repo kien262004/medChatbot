@@ -30,6 +30,13 @@ def get_llm(type_model="gemini", temperature: float = 0.3):
             openai_api_key=os.getenv("CEREBRAS_API_KEY"),
             temperature=temperature,
         )
+    elif type_model == 'qwen3':
+        return ChatOpenAI(
+            model="qwen-3-32b",
+            openai_api_base="https://api.cerebras.ai/v1",
+            openai_api_key=os.getenv("CEREBRAS_API_KEY"),
+            temperature=temperature,
+        )
 
 class HistoryManager:
     def __init__(self, llm, max_length: int = 500):

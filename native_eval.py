@@ -16,8 +16,8 @@ from query.prompt_templates import EVAL_PROMPT
 # CONFIG
 # =========================
 
-CHECKPOINT_FILE = "naive_eval_results_checkpoint.json"
-FINAL_RESULT_FILE = "naive_eval_results.json"
+CHECKPOINT_FILE = "naive_eval_C_results_checkpoint.json"
+FINAL_RESULT_FILE = "naive_eval_C_results.json"
 
 
 # =========================
@@ -224,7 +224,7 @@ def evaluate_rag(
 
 if __name__ == "__main__":
     eval_results = evaluate_rag(
-        eval_path="data/hybrid_eval_set_openai.json",
+        eval_path="data/comparison_eval_set_fixed.json",
         k=5,
         sleeping_time=10,
     )
