@@ -5,7 +5,13 @@ from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright, TimeoutError, Error as PlaywrightError
 from langchain_core.documents import Document
 from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+import os
+from dotenv import load_dotenv
+
+# Tìm file .env trong thư mục MedAgent (thư mục gốc của project)
+env_path = os.path.join(os.path.dirname(__file__), "../../../.env")
+load_dotenv(dotenv_path=env_path)
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from query.core.structure import RouteQuery
@@ -31,22 +37,34 @@ def clean_text(soup):
     return clean
 
 def crawl_page(url: str, timeout: int = 10000) -> str:
+    """
+    Crawl một trang web và trả về text content.
+    
+    Args:
+        url: URL cần crawl
+        timeout: Timeout cho việc load trang (ms)
+        
+    Returns:
+        str: Text content của trang, hoặc empty string nếu có lỗi
+    """
     try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
-                page = browser.new_page()
-                page.goto(url, timeout=timeout)
-                content = page.content()
-                browser.close()
-                return content
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(url, timeout=timeout)
+            content = page.content()
+            browser.close()
+            
+            # Dùng BeautifulSoup để extract text
+            soup = BeautifulSoup(content, "html.parser")
+            text = clean_text(soup)
+            return text
     except (PlaywrightError, TimeoutError) as e:
         print(f"[WARN] Không thể truy cập {url}: {e}")
         return ""
-
-    # Dùng BeautifulSoup để extract text
-    soup = BeautifulSoup(content, "html.parser")
-    text = clean_text(soup)
-    return text
+    except Exception as e:
+        print(f"[WARN] Lỗi khi crawl {url}: {e}")
+        return ""
 
 class WebSearchCrawler:
     def __init__(self, max_results: int = 5):
@@ -74,7 +92,11 @@ class WebSearchCrawler:
 class WebInfoRetriever:
     def __init__(self, top_k: int = 5, threshold: float = 0.1):
         self.splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=50)
-        self.embedder = HuggingFaceEmbeddings(model_name="AITeamVN/Vietnamese_Embedding_v2")
+        # Sử dụng model embedding text-embedding-004 của Google
+        self.embedder = GoogleGenerativeAIEmbeddings(
+            model="models/text-embedding-004",
+            google_api_key=os.getenv("GOOGLE_API_KEY"),
+        )
         self.top_k = top_k
         self.threshold = threshold
 

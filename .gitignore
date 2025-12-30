@@ -66,3 +66,7 @@ faiss_index/
 service-account.json
 credentials.json
 result/*
+*.key
+*.pem
+sqlite-db/data/*
+splite-db/database/*

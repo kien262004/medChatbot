@@ -6,8 +6,9 @@ from langchain_openai import ChatOpenAI
 from ..prompt_templates.base import SUMMARIZE_HISTORY_PROMPT, SUMMARIZE_SYSTEM_PROMPT
 from ..core.structure import SummarizeQuery
 
-
-load_dotenv()
+# Tìm file .env trong thư mục MedAgent (thư mục gốc của project)
+env_path = os.path.join(os.path.dirname(__file__), "../../.env")
+load_dotenv(dotenv_path=env_path)
 
 def get_llm(type_model="gemini", temperature: float = 0.3):
     if type_model == "gemini":

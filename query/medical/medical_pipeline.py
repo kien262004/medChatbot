@@ -11,7 +11,7 @@ class MedicalPipeline:
     def __init__(self):
         self.llm = get_llm()
         self.similarity_threshold = 0.55
-        self.embedder = get_embedding_model(model_name="AITeamVN/Vietnamese_Embedding_v2")
+        self.embedder = get_embedding_model()  # Sử dụng model mặc định của Google
         self.medical_rag = MedicalRAG(embedder=self.embedder)
         self.medical_search = MedicalSearch(max_results=3)
         self._init_prompt()

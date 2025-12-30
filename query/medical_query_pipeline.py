@@ -1,11 +1,10 @@
 """
-Pipeline tích hợp hoàn chỉnh cho nhánh phía trên (Medical Knowledge path).
-Luồng: User Query -> Split Query -> K Queries -> Router -> RAG + Answer -> Eval Answer 
+Pipeline tích hợp hoàn chỉnh cho nhánh RAG.
+Luồng: User Query -> Split Query -> K Queries -> RAG + Answer -> Eval Answer 
 -> (loop back hoặc Web search + Answer) -> Summary -> Final Answer
 """
 from typing import Optional
 from .split_query import SplitQueryHandler
-from .router.router import Router
 from .medical.medical_pipeline import MedicalPipeline
 from .medical.medical_search import MedicalSearch
 from .eval_answer import EvalAnswerHandler
@@ -21,7 +20,7 @@ logger = logging.getLogger(__name__)
 class MedicalQueryPipeline:
     """
     Pipeline hoàn chỉnh xử lý câu hỏi y tế theo kiến trúc:
-    User Query -> Split Query -> K Queries -> Router -> RAG + Answer -> Eval Answer 
+    User Query -> Split Query -> K Queries -> RAG + Answer -> Eval Answer 
     -> (loop back hoặc Web search + Answer) -> Summary -> Final Answer
     """
     
@@ -33,7 +32,6 @@ class MedicalQueryPipeline:
             max_retries: Số lần thử tối đa (M) cho RAG + Answer trước khi chuyển sang web search
         """
         self.split_handler = SplitQueryHandler()
-        self.router = Router()
         self.medical_pipeline = MedicalPipeline()
         self.medical_search = MedicalSearch(max_results=3)
         self.eval_handler = EvalAnswerHandler(max_tries=max_retries)
@@ -58,24 +56,16 @@ class MedicalQueryPipeline:
         k_queries = split_result.queries
         logger.info(f"Split into {len(k_queries)} sub-queries")
         
-        # Bước 2: Xử lý từng query trong K queries
+        # Bước 2: Xử lý từng query trong K queries bằng RAG
         all_answers = []
         
         for query in k_queries:
             logger.info(f"Processing sub-query: {query}")
             
-            # Bước 3: Router để xác định datasource
-            route_result = self.router.route(query)
-            logger.info(f"Routed to: {route_result.datasource}")
-            
-            # Chỉ xử lý nếu route đến medical_knowledge
-            if route_result.datasource == "medical_knowledge":
-                answer = self._process_medical_query(query)
-                if answer:
-                    all_answers.append(answer)
-            else:
-                # Nếu route đến store_database, bỏ qua (nhánh khác xử lý)
-                logger.info(f"Skipping query routed to {route_result.datasource}")
+            # Xử lý query bằng RAG
+            answer = self._process_medical_query(query)
+            if answer:
+                all_answers.append(answer)
         
         # Bước 4: Summary tất cả các answers
         if not all_answers:
@@ -146,13 +136,19 @@ class MedicalQueryPipeline:
             query: Câu hỏi
             
         Returns:
-            AnswerQuery hoặc None nếu không tìm thấy
+            AnswerQuery hoặc None nếu không tìm thấy hoặc có lỗi
         """
         try:
             # Query RAG để lấy documents
             results = self.medical_pipeline.medical_rag.query(query)
+            
+            # Nếu không có kết quả (có thể do collection không tồn tại hoặc lỗi)
+            if not results:
+                logger.info("RAG không trả về kết quả, sẽ fallback sang web search")
+                return None
+            
             thresholded_results = [
-                res.payload["text"] 
+                res.payload.get("text", "") 
                 for res in results 
                 if res.score >= self.medical_pipeline.similarity_threshold
             ]
