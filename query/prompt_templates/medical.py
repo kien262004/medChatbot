@@ -31,3 +31,4 @@ MEDICAL_HISTORY_PROMPT = """
 Lịch sử trò chuyện
 {history}
 """
+

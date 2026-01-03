@@ -20,7 +20,6 @@ class MedicalPipeline:
     def _init_prompt(self):
         self.rephrase_prompt = ChatPromptTemplate.from_messages([
                 ("system", MEDICAL_SYSTEM_PROMPT),
-                ("system", MEDICAL_HISTORY_PROMPT),
                 ("human", MEDICAL_REPHRASE_PROMPT),
             ])
         self.answer_prompt = ChatPromptTemplate.from_messages([

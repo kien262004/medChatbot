@@ -29,10 +29,10 @@ def get_rag_client():
             "Vui lòng kiểm tra file .env trong thư mục MedAgent/"
         )
     
-    client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
+    client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key, timeout=60)
     return client
 
 if __name__ == "__main__":
     rag_client = get_rag_client()
     
-    print(rag_client.get_collections()) 
+    print(rag_client.get_collections())
