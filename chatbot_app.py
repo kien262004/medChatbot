@@ -1,5 +1,5 @@
 """
-Giao diện chatbot y tế sử dụng Gradio
+Giao diện chatbot y tế sử dụng Gradio với thiết kế chuyên nghiệp
 """
 import gradio as gr
 import sys
@@ -95,81 +95,622 @@ def clear_chat() -> Tuple[str, List]:
     return "", []
 
 
+def use_example(example: str) -> str:
+    """Sử dụng câu hỏi mẫu."""
+    return example
+
+
+# Custom CSS chuyên nghiệp
+CUSTOM_CSS = """
+/* Import Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+
+/* Root Variables */
+:root {
+    --primary-color: #0d9488;
+    --primary-dark: #0f766e;
+    --primary-light: #14b8a6;
+    --secondary-color: #0ea5e9;
+    --accent-color: #f59e0b;
+    --bg-gradient-start: #0f172a;
+    --bg-gradient-end: #1e293b;
+    --card-bg: rgba(30, 41, 59, 0.8);
+    --card-border: rgba(148, 163, 184, 0.1);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --success-color: #10b981;
+    --error-color: #ef4444;
+}
+
+/* Global Styles */
+.gradio-container {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%) !important;
+    min-height: 100vh;
+    max-width: 1400px !important;
+    margin: 0 auto !important;
+}
+
+/* Main Container */
+.main-container {
+    padding: 2rem;
+}
+
+/* Header Styling */
+.header-section {
+    text-align: center;
+    padding: 2rem 1rem;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, rgba(13, 148, 136, 0.15) 0%, rgba(14, 165, 233, 0.15) 100%);
+    border-radius: 20px;
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(10px);
+}
+
+.header-section h1 {
+    font-size: 2.5rem !important;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, var(--primary-light) 0%, var(--secondary-color) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem !important;
+    letter-spacing: -0.5px;
+}
+
+.header-section p {
+    color: var(--text-secondary) !important;
+    font-size: 1.1rem !important;
+    font-weight: 400;
+    max-width: 600px;
+    margin: 0 auto !important;
+    line-height: 1.6;
+}
+
+/* Logo Container */
+.logo-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.logo-icon {
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    box-shadow: 0 10px 40px rgba(13, 148, 136, 0.3);
+}
+
+/* Feature Cards */
+.features-row {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.feature-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 1.25rem;
+    flex: 1;
+    min-width: 200px;
+    max-width: 280px;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--primary-color);
+    box-shadow: 0 10px 40px rgba(13, 148, 136, 0.2);
+}
+
+.feature-icon {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.feature-title {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+}
+
+.feature-desc {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+/* Chat Container */
+.chat-container {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 1.5rem;
+    backdrop-filter: blur(10px);
+    margin-bottom: 1rem;
+}
+
+/* Chatbot Styling */
+.chatbot-wrapper {
+    border-radius: 16px !important;
+    overflow: hidden;
+}
+
+.chatbot {
+    background: transparent !important;
+    border: none !important;
+}
+
+.chatbot .message {
+    padding: 1rem 1.25rem !important;
+    border-radius: 18px !important;
+    margin: 0.5rem 0 !important;
+    font-size: 0.95rem !important;
+    line-height: 1.6 !important;
+    max-width: 85% !important;
+}
+
+.chatbot .user {
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%) !important;
+    color: white !important;
+    margin-left: auto !important;
+    border-bottom-right-radius: 6px !important;
+}
+
+.chatbot .bot {
+    background: rgba(51, 65, 85, 0.8) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--card-border);
+    border-bottom-left-radius: 6px !important;
+}
+
+/* Input Area */
+.input-container {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 1.25rem;
+    backdrop-filter: blur(10px);
+}
+
+.input-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+}
+
+/* Textbox */
+.textbox-container textarea {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border: 2px solid var(--card-border) !important;
+    border-radius: 14px !important;
+    color: var(--text-primary) !important;
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-size: 1rem !important;
+    padding: 1rem 1.25rem !important;
+    transition: all 0.3s ease !important;
+    resize: none !important;
+}
+
+.textbox-container textarea:focus {
+    border-color: var(--primary-color) !important;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2) !important;
+    outline: none !important;
+}
+
+.textbox-container textarea::placeholder {
+    color: var(--text-secondary) !important;
+}
+
+/* Labels */
+.textbox-container label {
+    color: var(--text-secondary) !important;
+    font-weight: 500 !important;
+    font-size: 0.9rem !important;
+    margin-bottom: 0.5rem !important;
+}
+
+/* Primary Button */
+.primary-btn {
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%) !important;
+    border: none !important;
+    border-radius: 14px !important;
+    color: white !important;
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 600 !important;
+    font-size: 1rem !important;
+    padding: 0.9rem 2rem !important;
+    cursor: pointer !important;
+    transition: all 0.3s ease !important;
+    box-shadow: 0 4px 20px rgba(13, 148, 136, 0.3) !important;
+    min-width: 120px !important;
+}
+
+.primary-btn:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 8px 30px rgba(13, 148, 136, 0.4) !important;
+}
+
+.primary-btn:active {
+    transform: translateY(0) !important;
+}
+
+/* Secondary Button */
+.secondary-btn {
+    background: rgba(51, 65, 85, 0.6) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 12px !important;
+    color: var(--text-secondary) !important;
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 500 !important;
+    font-size: 0.9rem !important;
+    padding: 0.75rem 1.5rem !important;
+    cursor: pointer !important;
+    transition: all 0.3s ease !important;
+}
+
+.secondary-btn:hover {
+    background: rgba(71, 85, 105, 0.6) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--primary-color) !important;
+}
+
+/* Example Questions */
+.examples-section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--card-border);
+}
+
+.examples-title {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.examples-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.example-btn {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 20px !important;
+    color: var(--text-secondary) !important;
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-size: 0.85rem !important;
+    padding: 0.5rem 1rem !important;
+    cursor: pointer !important;
+    transition: all 0.3s ease !important;
+    white-space: nowrap;
+}
+
+.example-btn:hover {
+    background: rgba(13, 148, 136, 0.2) !important;
+    border-color: var(--primary-color) !important;
+    color: var(--primary-light) !important;
+}
+
+/* Footer Info */
+.footer-section {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    backdrop-filter: blur(10px);
+}
+
+.footer-grid {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+}
+
+.footer-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.footer-badge {
+    background: rgba(13, 148, 136, 0.2);
+    color: var(--primary-light);
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+/* Warning Notice */
+.warning-notice {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-top: 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.warning-icon {
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+.warning-text {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.warning-text strong {
+    color: var(--accent-color);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.4);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.5);
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.5s ease forwards;
+}
+
+/* Loading Animation */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.loading {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .header-section h1 {
+        font-size: 1.75rem !important;
+    }
+    
+    .feature-card {
+        min-width: 100%;
+    }
+    
+    .footer-grid {
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+    }
+    
+    .input-row {
+        flex-direction: column;
+    }
+    
+    .primary-btn {
+        width: 100% !important;
+    }
+}
+
+/* Hide default Gradio elements */
+.gr-form {
+    background: transparent !important;
+    border: none !important;
+}
+
+footer {
+    display: none !important;
+}
+
+/* Button container styling */
+.button-row {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-start;
+    margin-top: 0.75rem;
+}
+"""
+
+
 def create_interface():
     """
-    Tạo giao diện Gradio cho chatbot.
+    Tạo giao diện Gradio chuyên nghiệp cho chatbot.
     
     Returns:
         gr.Blocks: Gradio interface
     """
-    # Custom CSS để làm đẹp giao diện
-    custom_css = """
-    .gradio-container {
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
-    .chat-message {
-        padding: 10px;
-        border-radius: 10px;
-        margin: 5px 0;
-    }
-    .user-message {
-        background-color: #e3f2fd;
-    }
-    .bot-message {
-        background-color: #f1f8e9;
-    }
-    """
     
-    with gr.Blocks(title="Chatbot Y Tế - MedAgent", theme=gr.themes.Soft(), css=custom_css) as demo:
-        # Header
-        gr.Markdown(
-            """
-            # 🏥 Chatbot Y Tế - MedAgent
-            
-            Chào mừng bạn đến với chatbot tư vấn y tế thông minh! Tôi có thể giúp bạn:
-            - Tìm hiểu thông tin về thuốc và cách sử dụng
-            - Tư vấn về triệu chứng bệnh
-            - Hướng dẫn về liều lượng và tác dụng phụ
-            - Và nhiều câu hỏi y tế khác...
-            
-            **Lưu ý:** Thông tin chỉ mang tính chất tham khảo, không thay thế cho tư vấn y tế chuyên nghiệp.
-            """,
-            elem_classes=["header"]
-        )
+    with gr.Blocks(
+        title="MedAgent - Trợ lý Y tế AI",
+        theme=gr.themes.Base(
+            primary_hue=gr.themes.colors.teal,
+            secondary_hue=gr.themes.colors.cyan,
+            neutral_hue=gr.themes.colors.slate,
+            font=gr.themes.GoogleFont("Be Vietnam Pro"),
+        ),
+        css=CUSTOM_CSS
+    ) as demo:
         
-        # Chat interface
-        chatbot = gr.Chatbot(
-            label="Cuộc trò chuyện",
-            height=500,
-            show_label=True,
-            avatar_images=(None, "🏥"),  # User avatar, Bot avatar
-            type="tuples",  # Sử dụng format tuples (user_message, bot_response)
-        )
+        # Header Section
+        gr.HTML("""
+            <div class="header-section animate-fade-in">
+                <div class="logo-container">
+                    <div class="logo-icon">🏥</div>
+                </div>
+                <h1>MedAgent</h1>
+                <p>Trợ lý y tế thông minh được hỗ trợ bởi AI. Giúp bạn tìm hiểu thông tin về thuốc, 
+                triệu chứng và các vấn đề sức khỏe một cách nhanh chóng và chính xác.</p>
+            </div>
+        """)
         
-        # Input và buttons
-        with gr.Row():
-            msg = gr.Textbox(
-                label="Nhập câu hỏi của bạn",
-                placeholder="Ví dụ: Tôi bị đau bụng thì nên dùng thuốc gì?",
-                scale=4,
-                lines=2,
+        # Feature Cards
+        gr.HTML("""
+            <div class="features-row animate-fade-in" style="animation-delay: 0.1s;">
+                <div class="feature-card">
+                    <div class="feature-icon">💊</div>
+                    <div class="feature-title">Thông tin thuốc</div>
+                    <div class="feature-desc">Tra cứu công dụng, liều lượng và cách sử dụng các loại thuốc</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🩺</div>
+                    <div class="feature-title">Tư vấn triệu chứng</div>
+                    <div class="feature-desc">Phân tích triệu chứng và đề xuất hướng xử lý phù hợp</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">⚠️</div>
+                    <div class="feature-title">Cảnh báo tương tác</div>
+                    <div class="feature-desc">Kiểm tra tương tác thuốc và tác dụng phụ tiềm ẩn</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">📚</div>
+                    <div class="feature-title">Kiến thức y khoa</div>
+                    <div class="feature-desc">Cung cấp thông tin từ nguồn dữ liệu y tế đáng tin cậy</div>
+                </div>
+            </div>
+        """)
+        
+        # Chat Container
+        with gr.Column(elem_classes=["chat-container", "animate-fade-in"]):
+            chatbot = gr.Chatbot(
+                label="",
+                height=450,
+                show_label=False,
+                elem_classes=["chatbot-wrapper"],
+                type="tuples",
+                avatar_images=(
+                    None,
+                    "https://api.dicebear.com/7.x/bottts/svg?seed=medagent&backgroundColor=0d9488"
+                ),
+                bubble_full_width=False,
             )
-            submit_btn = gr.Button("Gửi 📤", variant="primary", scale=1)
         
-        with gr.Row():
-            clear_btn = gr.Button("Xóa lịch sử 🗑️", variant="secondary")
+        # Input Container
+        with gr.Column(elem_classes=["input-container", "animate-fade-in"]):
+            with gr.Row(elem_classes=["input-row"]):
+                msg = gr.Textbox(
+                    label="Đặt câu hỏi của bạn",
+                    placeholder="Ví dụ: Paracetamol có tác dụng gì? Liều dùng như thế nào?",
+                    lines=2,
+                    max_lines=4,
+                    elem_classes=["textbox-container"],
+                    scale=5,
+                    show_label=True,
+                )
+                submit_btn = gr.Button(
+                    "Gửi →",
+                    variant="primary",
+                    elem_classes=["primary-btn"],
+                    scale=1,
+                )
+            
+            with gr.Row(elem_classes=["button-row"]):
+                clear_btn = gr.Button(
+                    "🗑️ Xóa lịch sử",
+                    variant="secondary",
+                    elem_classes=["secondary-btn"],
+                    size="sm",
+                )
+            
+            # Example Questions
+            gr.HTML("""
+                <div class="examples-section">
+                    <div class="examples-title">
+                        <span>💡</span>
+                        <span>Câu hỏi gợi ý:</span>
+                    </div>
+                </div>
+            """)
+            
+            with gr.Row(elem_classes=["examples-grid"]):
+                example_btns = []
+                examples = [
+                    "Paracetamol có tác dụng gì?",
+                    "Thuốc ho cho trẻ em",
+                    "Cách dùng kháng sinh đúng cách",
+                    "Thuốc đau dạ dày nên uống lúc nào?",
+                ]
+                for ex in examples:
+                    btn = gr.Button(ex, elem_classes=["example-btn"], size="sm")
+                    example_btns.append(btn)
         
-        # Footer với thông tin
-        gr.Markdown(
-            """
-            ---
-            ### ℹ️ Thông tin
-            - **Model:** Google Gemini 2.5 Flash
-            - **Embedding:** Google text-embedding-004
-            - **Hệ thống:** RAG (Retrieval Augmented Generation) + Web Search
-            """,
-            elem_classes=["footer"]
-        )
+        # Warning Notice
+        gr.HTML("""
+            <div class="warning-notice animate-fade-in" style="animation-delay: 0.3s;">
+                <span class="warning-icon">⚠️</span>
+                <div class="warning-text">
+                    <strong>Lưu ý quan trọng:</strong> Thông tin được cung cấp chỉ mang tính chất tham khảo 
+                    và không thay thế cho tư vấn từ bác sĩ hoặc chuyên gia y tế. Vui lòng tham khảo ý kiến 
+                    bác sĩ trước khi sử dụng bất kỳ loại thuốc nào.
+                </div>
+            </div>
+        """)
+        
+        # Footer
+        gr.HTML("""
+            <div class="footer-section animate-fade-in" style="animation-delay: 0.4s;">
+                <div class="footer-grid">
+                    <div class="footer-item">
+                        <span>🤖</span>
+                        <span>Model:</span>
+                        <span class="footer-badge">Gemini 2.5 Flash</span>
+                    </div>
+                    <div class="footer-item">
+                        <span>🔍</span>
+                        <span>Embedding:</span>
+                        <span class="footer-badge">text-embedding-004</span>
+                    </div>
+                    <div class="footer-item">
+                        <span>⚡</span>
+                        <span>Hệ thống:</span>
+                        <span class="footer-badge">RAG + Web Search</span>
+                    </div>
+                </div>
+            </div>
+        """)
         
         # Event handlers
         msg.submit(
@@ -188,18 +729,27 @@ def create_interface():
             clear_chat,
             outputs=[msg, chatbot]
         )
+        
+        # Example button handlers
+        for i, btn in enumerate(example_btns):
+            btn.click(
+                lambda x=examples[i]: x,
+                outputs=[msg]
+            )
     
     return demo
 
 
 if __name__ == "__main__":
-
+    print("Đang khởi động MedAgent - Trợ lý Y tế AI...")
+    print("Đảm bảo bạn đã cấu hình GOOGLE_API_KEY trong file .env")
+    print("Giao diện sẽ mở tại: http://localhost:7860")
     
     demo = create_interface()
     demo.launch(
-        server_name="0.0.0.0",  # Cho phép truy cập từ mạng local
-        server_port=7860,        # Port mặc định của Gradio
-        share=False,            # Set True nếu muốn tạo public link
-        show_error=True
+        server_name="0.0.0.0",
+        server_port=7860,
+        share=False,
+        show_error=True,
+        favicon_path=None,
     )
-
