@@ -1,5 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel, Field
+from typing import Optional
 
 class RouteQuery(BaseModel):
     """Route a user query to the appropriate data source."""
@@ -106,3 +107,18 @@ class LLMEvalResult(BaseModel):
     faithfulness: FaithfulnessEval
     context_relevance: ContextRelevanceEval
     correctness: AnswerCorrectnessEval
+    
+class SplitQueryEval(BaseModel):
+    """Viết lại query của user, tách thành các câu nhỏ hơn nếu cần thiếu"""
+
+    queries: list[str] = Field(..., description="Danh sách các câu trích xuất từ query của người dùng")
+    reasoning: str = Field(..., description="Giải thích lý do chia tách")
+
+class QueryPlan(BaseModel):
+    sql: str
+    need_chart: bool
+    chart_type: Optional[str] = None   # line | bar | pie
+    x: Optional[str] = None
+    y: Optional[str] = None
+    title: Optional[str] = None
+    

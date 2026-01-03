@@ -1,14 +1,14 @@
 import json
-import time
 import os
+import time
 import logging
-from typing import List, Dict
+from typing import List
 
 from langchain_core.prompts import ChatPromptTemplate
 
-from query.core import get_llm, get_embedding_model
-from query.medical.medical_rag import MedicalNativeRAG
-from query.core import LLMEvalResult
+from query.core import get_llm, get_embedding_model, get_cross_encoder
+from query.medical.medical_rag import MedicalRerankUpdateRAG
+from query.core import LLMEvalResult, SplitQueryEval
 from query.prompt_templates import EVAL_PROMPT
 
 
@@ -16,8 +16,8 @@ from query.prompt_templates import EVAL_PROMPT
 # CONFIG
 # =========================
 
-CHECKPOINT_FILE = "naive_eval_results_checkpoint.json"
-FINAL_RESULT_FILE = "naive_eval_results.json"
+CHECKPOINT_FILE = "eval_results_rerank_update_checkpoint.json"
+FINAL_RESULT_FILE = "eval_results_rerank_update.json"
 
 
 # =========================
@@ -28,7 +28,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
-logger = logging.getLogger("rag-eval")
+logger = logging.getLogger("rag-eval-rerank")
 
 
 # =========================
@@ -43,6 +43,7 @@ class EvalData:
     def __iter__(self):
         for item in self.data:
             yield item
+
 
 
 # =========================
@@ -72,11 +73,11 @@ def mrr(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
 
 def evaluate_rag(
     eval_path: str,
-    k: int = 5,
+    k1: int = 20,
+    k2: int = 5,
     sleeping_time: int = 10,
 ):
-    logger.info("🚀 START evaluate_rag")
-    logger.info(f"Eval file: {eval_path} | k={k}")
+    logger.info("🚀 START RERANK EVALUATION")
 
     # ===== LOAD CHECKPOINT =====
     if os.path.exists(CHECKPOINT_FILE):
@@ -90,23 +91,31 @@ def evaluate_rag(
         logger.info("🆕 No checkpoint found, start fresh")
 
     # ===== INIT MODELS =====
-    logger.info("[INIT] Load LLMs & models")
+    logger.info("[INIT] Load models")
 
-    # 🔹 Answer LLM: TEXT ONLY (NO structured output)
+    # 🔹 Answer LLM (TEXT ONLY)
     answer_llm = get_llm("llama3")
+    rephrase_llm = get_llm('qwen3').with_structured_output(SplitQueryEval)
 
+    # 🔹 Retrieval + Rerank
     embedding_model = get_embedding_model()
-    medical_rag = MedicalNativeRAG(embedder=embedding_model)
+    reranking_model = get_cross_encoder()
+    
 
-    eval_data = EvalData(eval_path)
-
-    # 🔹 Eval LLM: structured output (OK)
+    # 🔹 Eval LLM (structured output OK)
     eval_llm = (
         get_llm("openai-oss", temperature=0.0)
         .with_structured_output(LLMEvalResult)
     )
 
+    eval_data = EvalData(eval_path)
+
     # ===== PROMPTS =====
+    
+    rephrase_prompt = ChatPromptTemplate.from_messages([
+        ("system", "Bạn là chuyên gia Phân tích câu. Hãy viết lại câu của user, nếu cần thiết phân tách thành các câu để mỗi nội dung riêng biệt sẽ trong 1 câu"),
+        ("human", "Câu hỏi: {query}")
+    ])
 
     answer_prompt = ChatPromptTemplate.from_messages([
         ("system", "Bạn là trợ lý y khoa. Chỉ sử dụng thông tin trong ngữ cảnh."),
@@ -122,10 +131,16 @@ def evaluate_rag(
         ("system", "Bạn là chuyên gia đánh giá hệ thống hỏi–đáp y khoa."),
         ("human", EVAL_PROMPT)
     ])
-
+    
+    rephrase_chain = rephrase_prompt | rephrase_llm
     answer_chain = answer_prompt | answer_llm
     eval_chain = eval_prompt | eval_llm
 
+    medical_rag = MedicalRerankUpdateRAG(
+        embedder=embedding_model,
+        reranker=reranking_model,
+        chain=rephrase_chain
+    )
     # ===== MAIN LOOP =====
 
     for idx, sample in enumerate(eval_data):
@@ -141,11 +156,10 @@ def evaluate_rag(
         logger.info(f"[QUERY] {query}")
 
         try:
-            # ---- 1. RETRIEVAL ----
-            logger.info("[STAGE 1] Retrieval")
-
-            hits = medical_rag.query(query, limit=k)
-            time.sleep(1)  # giảm áp lực Qdrant
+            # ---- 1. RETRIEVAL + RERANK ----
+            logger.info("[STAGE 1] Retrieval + Rerank")
+            hits = medical_rag.query(query, limit1=k1, limit2=k2)
+            time.sleep(1)  # giảm áp lực vector DB
 
             retrieved_ids = [hit.id for hit in hits]
             context = "\n\n".join(hit.payload["text"] for hit in hits)
@@ -158,7 +172,7 @@ def evaluate_rag(
 
             logger.info(f"[RETRIEVAL METRIC] {retrieval_metrics}")
 
-            # ---- 2. GENERATION ----
+            # ---- 2. ANSWER GENERATION ----
             logger.info("[STAGE 2] Answer Generation")
 
             answer_msg = answer_chain.invoke({
@@ -169,7 +183,7 @@ def evaluate_rag(
 
             logger.info(f"[ANSWER] {answer_text}")
 
-            # ---- 3. EVALUATION ----
+            # ---- 3. LLM JUDGE ----
             logger.info("[STAGE 3] LLM-based Evaluation")
 
             results_eval = eval_chain.invoke({
@@ -214,7 +228,7 @@ def evaluate_rag(
             logger.info("➡️ Skip this sample and continue")
             continue
 
-    logger.info("✅ FINISH evaluate_rag")
+    logger.info("✅ FINISH RERANK EVALUATION")
     return results
 
 
@@ -225,7 +239,8 @@ def evaluate_rag(
 if __name__ == "__main__":
     eval_results = evaluate_rag(
         eval_path="data/hybrid_eval_set_openai.json",
-        k=5,
+        k1=20,
+        k2=5,
         sleeping_time=10,
     )
 

@@ -2,7 +2,7 @@ import json
 from collections import defaultdict
 
 # Load eval results
-with open("eval_results.json", "r", encoding="utf-8") as f:
+with open("result/eval_results_rerank_update.json", "r", encoding="utf-8") as f:
     results = json.load(f)
 
 # Accumulators
