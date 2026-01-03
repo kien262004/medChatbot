@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 class MedicalRAG:
     def __init__(self, embedder):
         self.rag_client = get_rag_client()
-        self.collection_name = "longchau_drug_rag"
+        self.collection_name = "embedding_data"
         # self.model_name = cfg.RAG_EMBEDDING_MODEL_NAME
         self.model = embedder
         self.limit = 5

@@ -2,15 +2,31 @@ from query.core import get_llm
 from pydantic import BaseModel
 from typing import Optional
 import io
+import logging
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DB_PATH = BASE_DIR / 'sqlite-db' / "database" / "drug-warehouse.db"
+DB_DIR = BASE_DIR / 'sqlite-db' / "database"
+DB_PATH = DB_DIR / "drug-warehouse.db"
+
+# Tạo thư mục database nếu chưa tồn tại
+DB_DIR.mkdir(parents=True, exist_ok=True)
 
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import cv2
+
+# Optional import for cv2, fallback to PIL if not available
+try:
+    import cv2
+    HAS_CV2 = True
+except ImportError:
+    HAS_CV2 = False
+    try:
+        from PIL import Image
+        HAS_PIL = True
+    except ImportError:
+        HAS_PIL = False
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_community.utilities import SQLDatabase
@@ -53,10 +69,21 @@ def plot_chart(payload: dict):
     plt.savefig(buf, format="png")
     plt.close()
 
-    return cv2.imdecode(
-        np.frombuffer(buf.getvalue(), np.uint8),
-        cv2.IMREAD_COLOR
-    )
+    # Decode image from buffer
+    buf.seek(0)
+    if HAS_CV2:
+        # Use OpenCV if available
+        return cv2.imdecode(
+            np.frombuffer(buf.getvalue(), np.uint8),
+            cv2.IMREAD_COLOR
+        )
+    elif HAS_PIL:
+        # Use PIL as fallback
+        img = Image.open(buf)
+        return np.array(img)
+    else:
+        # Return raw bytes if neither is available
+        return buf.getvalue()
     
 def dataframe_to_markdown(
     df: pd.DataFrame,
@@ -75,12 +102,33 @@ def dataframe_to_markdown(
     )
 
 class StorePipeline:
-    def __init__(self, db_path = f"sqlite:///{DB_PATH}"):
+    def __init__(self, db_path = None):
+        if db_path is None:
+            db_path = f"sqlite:///{DB_PATH}"
+        
         llm = get_llm("openai-oss")
-        print(db_path)
         plan_llm = llm.with_structured_output(QueryPlan)
         answer_llm = llm.with_structured_output(AnswerQuery)
-        self.db = SQLDatabase.from_uri(db_path)
+        
+        # Kiểm tra và tạo database nếu chưa tồn tại
+        logger = logging.getLogger(__name__)
+        if not DB_PATH.exists():
+            logger.warning(f"Database chưa tồn tại tại: {DB_PATH}")
+            logger.warning("Đang tạo database trống. Vui lòng chạy script tạo schema:")
+            logger.warning("  cd sqlite-db/src && python main.py")
+            # Tạo database trống
+            import sqlite3
+            conn = sqlite3.connect(str(DB_PATH))
+            conn.close()
+            logger.info(f"Đã tạo database trống tại: {DB_PATH}")
+        
+        try:
+            self.db = SQLDatabase.from_uri(db_path)
+        except Exception as e:
+            logger.error(f"Không thể kết nối database: {e}")
+            logger.error(f"Đường dẫn database: {db_path}")
+            raise
+        
         self._get_prompt()
         self.plan_chain = self.plan_prompt | plan_llm 
         self.answer_chain = self.answer_prompt | answer_llm

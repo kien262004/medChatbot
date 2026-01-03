@@ -15,14 +15,14 @@ load_dotenv(dotenv_path=env_path)
 # Thêm thư mục hiện tại vào path để import
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from query.medical_query_pipeline import MedicalQueryPipeline
+from query.router_pipeline import RouterPipeline
 
 # Cấu hình logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Khởi tạo pipeline
-pipeline = MedicalQueryPipeline(max_retries=3)
+# Khởi tạo router pipeline (tích hợp RAG và Database Search)
+pipeline = RouterPipeline(max_retries=3)
 
 # Lưu lịch sử chat
 chat_history = []
@@ -58,22 +58,22 @@ def chat_with_bot(message: str, history: List[Tuple[str, str]]) -> Tuple[str, Li
         return "", history
     
     try:
-        # Xử lý câu hỏi qua pipeline
+        # Xử lý câu hỏi qua router pipeline
         logger.info(f"User query: {message}")
-        result = pipeline.process_query(message)
+        result = pipeline.process_query_unified(message)
         
         # Format câu trả lời
         bot_response = format_answer(
-            result.answer,
-            result.sources,
-            result.confidence
+            result["answer"],
+            result.get("sources", []),
+            result.get("confidence", 0.0)
         )
         
         # Cập nhật lịch sử
         history.append((message, bot_response))
         chat_history.extend(history)
         
-        logger.info(f"Bot response generated with confidence: {result.confidence:.2f}")
+        logger.info(f"Bot response generated with confidence: {result.get('confidence', 0.0):.2f}")
         
         return "", history
         
