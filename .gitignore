@@ -70,3 +70,4 @@ result/*
 *.pem
 sqlite-db/data/*
 splite-db/database/*
+create_database.py
