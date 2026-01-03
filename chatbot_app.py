@@ -30,30 +30,17 @@ chat_history = []
 
 def format_answer(answer_text: str, sources: List[str], confidence: float) -> str:
     """
-    Format câu trả lời với thông tin nguồn và độ tin cậy.
+    Format câu trả lời.
     
     Args:
         answer_text: Nội dung câu trả lời
-        sources: Danh sách nguồn tham khảo
-        confidence: Độ tin cậy (0-1)
+        sources: Danh sách nguồn tham khảo (không sử dụng)
+        confidence: Độ tin cậy (không sử dụng)
         
     Returns:
         str: Câu trả lời đã được format
     """
-    formatted = answer_text
-    
-    # Thêm thông tin nguồn nếu có
-    if sources:
-        formatted += "\n\n**📚 Nguồn tham khảo:**\n"
-        for i, source in enumerate(sources, 1):
-            formatted += f"{i}. {source}\n"
-    
-    # Thêm độ tin cậy
-    confidence_percent = confidence * 100
-    confidence_emoji = "🟢" if confidence >= 0.7 else "🟡" if confidence >= 0.5 else "🔴"
-    formatted += f"\n{confidence_emoji} **Độ tin cậy:** {confidence_percent:.1f}%"
-    
-    return formatted
+    return answer_text
 
 
 def chat_with_bot(message: str, history: List[Tuple[str, str]]) -> Tuple[str, List[Tuple[str, str]]]:
@@ -206,9 +193,7 @@ def create_interface():
 
 
 if __name__ == "__main__":
-    print("🚀 Đang khởi động Chatbot Y Tế...")
-    print("📝 Đảm bảo bạn đã cấu hình GOOGLE_API_KEY trong file .env")
-    print("🌐 Giao diện sẽ mở trong trình duyệt...")
+
     
     demo = create_interface()
     demo.launch(
