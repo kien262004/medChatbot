@@ -8,11 +8,24 @@ import logging
 logger = logging.getLogger(__name__)
 
 class Router:
-    def __init__(self):
-        self.llm = get_llm()
+    """
+    Router quyết định câu hỏi nên được xử lý bởi:
+    - medical_knowledge: RAG cho câu hỏi về y tế, thuốc, sức khỏe
+    - store_database: Database cho câu hỏi về kho, thống kê, biểu đồ
+    """
+    
+    def __init__(self, model: str = "gpt-4o-mini"):
+        """
+        Khởi tạo Router với GPT model.
+        
+        Args:
+            model: Loại model sử dụng (mặc định: gpt-4o-mini)
+        """
+        self.llm = get_llm(model)
         self.structured_llm = self.llm.with_structured_output(RouteQuery)
         self.prompt = self._create_prompt()
         self.router_chain = self.prompt | self.structured_llm
+        logger.info(f"Router initialized with {model}")
 
     def _create_prompt(self):
 

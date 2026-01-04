@@ -32,6 +32,6 @@ metrics_mean = {
 }
 
 # Pretty print
-print("📊 MEAN EVALUATION METRICS")
+print("MEAN EVALUATION METRICS")
 for k, v in metrics_mean.items():
     print(f"{k:20s}: {v}")

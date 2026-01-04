@@ -56,7 +56,7 @@ def get_product_links(driver, category_url):
             )
         )
     except TimeoutException:
-        print(f"⚠️ Không tìm thấy container sản phẩm ở {category_url}")
+        print(f"[WARN] Khong tim thay container san pham o {category_url}")
         return []
 
     # Kiểm tra và click nút "xem thêm" cho đến khi không còn
@@ -84,10 +84,10 @@ def get_product_links(driver, category_url):
                         # Nếu không được thì thử click bình thường
                         load_more_button.click()
                     except Exception as e:
-                        print(f"⚠️ Không thể click nút xem thêm: {str(e)}")
+                        print(f"[WARN] Khong the click nut xem them: {str(e)}")
                         break
                 
-                print("🔄 Click nút xem thêm và đợi load sản phẩm...")
+                print("Click nut xem them va doi load san pham...")
                 time.sleep(2)  # đợi sản phẩm mới load
                 
                 # Đợi container cập nhật và sản phẩm mới xuất hiện
@@ -96,7 +96,7 @@ def get_product_links(driver, category_url):
                         lambda d: len(d.find_elements(By.CSS_SELECTOR, "#category-page__products-section > div.px-4.pt-3.md\\:px-0.md\\:pt-0 > div a[href*='/thuoc/']")) > 0
                     )
                 except TimeoutException:
-                    print("⚠️ Không thấy sản phẩm mới sau khi click")
+                    print("[WARN] Khong thay san pham moi sau khi click")
                     break
             else:
                 # Nếu nút không có chữ "xem thêm" thì thoát vòng lặp
@@ -121,7 +121,7 @@ def get_product_links(driver, category_url):
 
     # Loại bỏ trùng lặp và thông báo số lượng
     unique_links = list(set(product_links))
-    print(f"📋 Đã load tất cả sản phẩm: {len(unique_links)} thuốc")
+    print(f"Da load tat ca san pham: {len(unique_links)} thuoc")
     return unique_links
 
 
@@ -166,16 +166,16 @@ def get_drug_data(driver, drug_url, max_retries=3):
                 }
             else:
                 if attempt < max_retries - 1:
-                    print(f"⚠️ Không lấy được HTML ở {drug_url}, thử lại lần {attempt + 2}/{max_retries}")
+                    print(f"[WARN] Khong lay duoc HTML o {drug_url}, thu lai lan {attempt + 2}/{max_retries}")
                     time.sleep(2)
                 continue
                 
         except Exception as e:
             if attempt < max_retries - 1:
-                print(f"⚠️ Lỗi khi crawl {drug_url}, thử lại lần {attempt + 2}/{max_retries}: {str(e)}")
+                print(f"[WARN] Loi khi crawl {drug_url}, thu lai lan {attempt + 2}/{max_retries}: {str(e)}")
                 time.sleep(2)
             else:
-                print(f"❌ Không thể crawl {drug_url} sau {max_retries} lần thử: {str(e)}")
+                print(f"[ERROR] Khong the crawl {drug_url} sau {max_retries} lan thu: {str(e)}")
                 return None
     
     return None
@@ -194,18 +194,18 @@ def crawl_all():
     driver = webdriver.Chrome(options=chrome_options)
     os.makedirs("data", exist_ok=True)
 
-    # 1️⃣ Lấy danh mục
+    # 1. Lay danh muc
     categories = get_category_links(driver)
-    print(f"✅ Có {len(categories)} danh mục.")
+    print(f"Co {len(categories)} danh muc.")
 
     for cat_name, cat_link in categories:
-        print(f"\n📦 Đang crawl danh mục: {cat_name} → {cat_link}")
+        print(f"\nDang crawl danh muc: {cat_name} -> {cat_link}")
 
-        # 2️⃣ Lấy danh sách thuốc trong danh mục
+        # 2. Lay danh sach thuoc trong danh muc
         drug_links = get_product_links(driver, cat_link)
         print(f"→ Tìm thấy {len(drug_links)} thuốc.")
 
-        # 3️⃣ Lưu links vào file txt
+        # 3. Luu links vao file txt
         file_name = sanitize_name(cat_name) + ".txt"
         file_path = os.path.join("data", file_name)
         
@@ -215,7 +215,7 @@ def crawl_all():
                 f.write(link + "\n")
 
     driver.quit()
-    print("\n🎉 Crawl hoàn tất!")
+    print("\nCrawl hoan tat!")
 
 
 if __name__ == "__main__":

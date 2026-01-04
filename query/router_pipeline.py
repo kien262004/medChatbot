@@ -21,12 +21,12 @@ class RouterPipeline:
     - store_database -> StorePipeline (Database Search)
     """
     
-    def __init__(self, max_retries: int = 3):
+    def __init__(self, max_retries: int = 2):
         """
         Khởi tạo router pipeline.
         
         Args:
-            max_retries: Số lần thử tối đa cho RAG pipeline
+            max_retries: Số lần thử tối đa cho Final Answer evaluation
         """
         self.router = Router()
         self.medical_pipeline = MedicalQueryPipeline(max_retries=max_retries)
@@ -109,27 +109,43 @@ class RouterPipeline:
                 - confidence: float - Độ tin cậy (0.0-1.0)
                 - is_image: bool - Có phải hình ảnh không (mặc định False)
                 - image: Optional - Hình ảnh nếu có (mặc định None)
+                - steps: list[str] - Danh sách các bước xử lý
         """
+        steps = []
+        
+        # Bước 1: Router phân loại
+        route_result = self.router.route(user_query)
+        steps.append(f"1. Router: Phan loai cau hoi -> {route_result.datasource}")
+        steps.append(f"   Ly do: {route_result.reasoning}")
+        
         result = self.process_query(user_query)
         
         # Nếu là FinalAnswer (từ RAG)
         if isinstance(result, FinalAnswer):
+            # Lấy steps từ result nếu có
+            if hasattr(result, 'steps') and result.steps:
+                steps.extend(result.steps)
             return {
                 "answer": result.answer,
                 "sources": result.sources,
                 "confidence": result.confidence,
                 "is_image": False,
-                "image": None
+                "image": None,
+                "steps": steps
             }
         
         # Nếu là dict (từ StorePipeline)
         elif isinstance(result, dict):
+            # Lấy steps từ result nếu có
+            if "steps" in result:
+                steps.extend(result["steps"])
             return {
                 "answer": result.get("text", ""),
                 "sources": ["Database"],
                 "confidence": 0.9 if result.get("is_image", False) else 0.85,
                 "is_image": result.get("is_image", False),
-                "image": result.get("image", None)
+                "image": result.get("image", None),
+                "steps": steps
             }
         
         # Fallback
@@ -139,6 +155,7 @@ class RouterPipeline:
                 "sources": [],
                 "confidence": 0.0,
                 "is_image": False,
-                "image": None
+                "image": None,
+                "steps": steps
             }
 

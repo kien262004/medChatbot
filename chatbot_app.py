@@ -1,12 +1,16 @@
 """
 Giao diện chatbot y tế sử dụng Gradio với thiết kế chuyên nghiệp
+Hỗ trợ GPT và hiển thị biểu đồ thống kê từ database
 """
 import gradio as gr
 import sys
 import os
-from typing import Tuple, List
+from typing import Tuple, List, Union
 import logging
 from dotenv import load_dotenv
+import base64
+import io
+import numpy as np
 
 # Load .env file từ thư mục MedAgent
 env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
@@ -28,6 +32,43 @@ pipeline = RouterPipeline(max_retries=3)
 chat_history = []
 
 
+def numpy_to_base64(img_array: np.ndarray) -> str:
+    """
+    Chuyển đổi numpy array (image) sang base64 string để hiển thị trong Gradio.
+    
+    Args:
+        img_array: Numpy array của hình ảnh
+        
+    Returns:
+        str: Base64 encoded string của hình ảnh
+    """
+    try:
+        from PIL import Image
+        
+        # Đảm bảo array là uint8
+        if img_array.dtype != np.uint8:
+            img_array = img_array.astype(np.uint8)
+        
+        # Chuyển BGR sang RGB nếu cần (OpenCV format)
+        if len(img_array.shape) == 3 and img_array.shape[2] == 3:
+            # Check if it's BGR (OpenCV) format
+            img_array = img_array[:, :, ::-1]
+        
+        # Tạo PIL Image
+        pil_image = Image.fromarray(img_array)
+        
+        # Encode sang base64
+        buffer = io.BytesIO()
+        pil_image.save(buffer, format="PNG")
+        buffer.seek(0)
+        img_base64 = base64.b64encode(buffer.getvalue()).decode()
+        
+        return f"data:image/png;base64,{img_base64}"
+    except Exception as e:
+        logger.error(f"Error converting image to base64: {e}")
+        return None
+
+
 def format_answer(answer_text: str, sources: List[str], confidence: float) -> str:
     """
     Format câu trả lời.
@@ -43,16 +84,17 @@ def format_answer(answer_text: str, sources: List[str], confidence: float) -> st
     return answer_text
 
 
-def chat_with_bot(message: str, history: List[Tuple[str, str]]) -> Tuple[str, List[Tuple[str, str]]]:
+def chat_with_bot(message: str, history: List[Tuple[str, Union[str, tuple]]]) -> Tuple[str, List[Tuple[str, Union[str, tuple]]]]:
     """
     Xử lý tin nhắn từ người dùng và trả về phản hồi từ chatbot.
+    Hỗ trợ hiển thị cả text và hình ảnh (biểu đồ thống kê).
     
     Args:
         message: Tin nhắn từ người dùng
         history: Lịch sử chat (list of tuples (user_message, bot_response))
         
     Returns:
-        Tuple[str, List[Tuple[str, str]]]: (empty string để clear input, updated history)
+        Tuple[str, List]: (empty string để clear input, updated history)
     """
     if not message or not message.strip():
         return "", history
@@ -62,18 +104,43 @@ def chat_with_bot(message: str, history: List[Tuple[str, str]]) -> Tuple[str, Li
         logger.info(f"User query: {message}")
         result = pipeline.process_query_unified(message)
         
-        # Format câu trả lời
-        bot_response = format_answer(
-            result["answer"],
-            result.get("sources", []),
-            result.get("confidence", 0.0)
-        )
+        # Kiểm tra xem có phải là kết quả có hình ảnh không
+        is_image = result.get("is_image", False)
+        image_data = result.get("image", None)
+        
+        if is_image and image_data is not None:
+            # Nếu có biểu đồ, hiển thị cả text và hình ảnh
+            logger.info("Response includes chart/image")
+            
+            # Chuyển đổi image array sang base64 để hiển thị
+            if isinstance(image_data, np.ndarray):
+                img_base64 = numpy_to_base64(image_data)
+                if img_base64:
+                    # Tạo HTML để hiển thị hình ảnh
+                    answer_text = result.get("answer", "Biểu đồ thống kê:")
+                    bot_response = f"{answer_text}\n\n![Biểu đồ thống kê]({img_base64})"
+                else:
+                    bot_response = result.get("answer", "Không thể hiển thị biểu đồ.")
+            elif isinstance(image_data, bytes):
+                # Nếu là raw bytes
+                img_base64 = base64.b64encode(image_data).decode()
+                answer_text = result.get("answer", "Biểu đồ thống kê:")
+                bot_response = f"{answer_text}\n\n![Biểu đồ thống kê](data:image/png;base64,{img_base64})"
+            else:
+                bot_response = result.get("answer", "Đã xử lý yêu cầu.")
+        else:
+            # Format câu trả lời thông thường (text only)
+            bot_response = format_answer(
+                result["answer"],
+                result.get("sources", []),
+                result.get("confidence", 0.0)
+            )
         
         # Cập nhật lịch sử
         history.append((message, bot_response))
         chat_history.extend(history)
         
-        logger.info(f"Bot response generated with confidence: {result.get('confidence', 0.0):.2f}")
+        logger.info(f"Bot response generated with confidence: {result.get('confidence', 0.0):.2f}, is_image: {is_image}")
         
         return "", history
         
@@ -82,6 +149,8 @@ def chat_with_bot(message: str, history: List[Tuple[str, str]]) -> Tuple[str, Li
         error_message = f"Xin lỗi, đã xảy ra lỗi khi xử lý câu hỏi của bạn. Vui lòng thử lại.\n\nLỗi: {str(e)}"
         history.append((message, error_message))
         return "", history
+
+
 
 
 def clear_chat() -> Tuple[str, List]:
@@ -553,6 +622,7 @@ footer {
     justify-content: flex-start;
     margin-top: 0.75rem;
 }
+
 """
 
 
@@ -670,8 +740,9 @@ def create_interface():
                 examples = [
                     "Paracetamol có tác dụng gì?",
                     "Thuốc ho cho trẻ em",
-                    "Cách dùng kháng sinh đúng cách",
-                    "Thuốc đau dạ dày nên uống lúc nào?",
+                    "Thống kê tồn kho theo nhà cung cấp",
+                    "Vẽ biểu đồ doanh thu nhập hàng theo tháng",
+                    "Top 10 thuốc có giá trị nhập cao nhất",
                 ]
                 for ex in examples:
                     btn = gr.Button(ex, elem_classes=["example-btn"], size="sm")
@@ -696,7 +767,7 @@ def create_interface():
                     <div class="footer-item">
                         <span>🤖</span>
                         <span>Model:</span>
-                        <span class="footer-badge">Gemini 2.5 Flash</span>
+                        <span class="footer-badge">GPT-4o</span>
                     </div>
                     <div class="footer-item">
                         <span>🔍</span>
@@ -706,7 +777,7 @@ def create_interface():
                     <div class="footer-item">
                         <span>⚡</span>
                         <span>Hệ thống:</span>
-                        <span class="footer-badge">RAG + Web Search</span>
+                        <span class="footer-badge">RAG + Database + Chart</span>
                     </div>
                 </div>
             </div>
@@ -741,9 +812,10 @@ def create_interface():
 
 
 if __name__ == "__main__":
-    print("Đang khởi động MedAgent - Trợ lý Y tế AI...")
-    print("Đảm bảo bạn đã cấu hình GOOGLE_API_KEY trong file .env")
-    print("Giao diện sẽ mở tại: http://localhost:7860")
+    print("=" * 60)
+    print("Dang khoi dong MedAgent - Tro ly Y te AI...")
+    print("Giao dien se mo tai: http://localhost:7860")
+    print("=" * 60)
     
     demo = create_interface()
     demo.launch(

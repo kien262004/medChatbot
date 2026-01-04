@@ -76,26 +76,26 @@ def evaluate_rag(
     k2: int = 5,
     sleeping_time: int = 10,
 ):
-    logger.info("🚀 START RERANK EVALUATION")
+    logger.info("START RERANK EVALUATION")
 
     # ===== LOAD CHECKPOINT =====
     if os.path.exists(CHECKPOINT_FILE):
         with open(CHECKPOINT_FILE, "r", encoding="utf-8") as f:
             results = json.load(f)
         done_queries = set(r["query"] for r in results)
-        logger.info(f"🔁 Resume from checkpoint: {len(results)} samples done")
+        logger.info(f"Resume from checkpoint: {len(results)} samples done")
     else:
         results = []
         done_queries = set()
-        logger.info("🆕 No checkpoint found, start fresh")
+        logger.info("No checkpoint found, start fresh")
 
     # ===== INIT MODELS =====
     logger.info("[INIT] Load models")
 
-    # 🔹 Answer LLM (TEXT ONLY)
+    # Answer LLM (TEXT ONLY)
     answer_llm = get_llm("llama3")
 
-    # 🔹 Retrieval + Rerank
+    # Retrieval + Rerank
     embedding_model = get_embedding_model()
     reranking_model = get_cross_encoder()
     medical_rag = MedicalRerankRAG(
@@ -103,7 +103,7 @@ def evaluate_rag(
         reranker=reranking_model,
     )
 
-    # 🔹 Eval LLM (structured output OK)
+    # Eval LLM (structured output OK)
     eval_llm = (
         get_llm("openai-oss", temperature=0.0)
         .with_structured_output(LLMEvalResult)
@@ -137,12 +137,12 @@ def evaluate_rag(
         query = sample["question"]
 
         if query in done_queries:
-            logger.info(f"⏭️ SKIP [{idx}] already evaluated")
+            logger.info(f"SKIP [{idx}] already evaluated")
             continue
 
         relevant_chunks = sample.get("ground_truth_chunk_ids", [])
 
-        logger.info(f"\n🧪 SAMPLE {idx}")
+        logger.info(f"\nSAMPLE {idx}")
         logger.info(f"[QUERY] {query}")
 
         try:
@@ -204,22 +204,22 @@ def evaluate_rag(
                 "reason_correctness": results_eval.correctness.reason,
             })
 
-            # 💾 SAVE CHECKPOINT
+            # SAVE CHECKPOINT
             with open(CHECKPOINT_FILE, "w", encoding="utf-8") as f:
                 json.dump(results, f, ensure_ascii=False, indent=2)
 
-            logger.info("💾 Checkpoint saved")
+            logger.info("Checkpoint saved")
 
-            # ⏱️ SLEEP
-            logger.info(f"⏳ Sleep {sleeping_time}s")
+            # SLEEP
+            logger.info(f"Sleep {sleeping_time}s")
             time.sleep(sleeping_time)
 
         except Exception as e:
-            logger.exception(f"❌ ERROR at sample {idx}: {e}")
-            logger.info("➡️ Skip this sample and continue")
+            logger.exception(f"ERROR at sample {idx}: {e}")
+            logger.info("Skip this sample and continue")
             continue
 
-    logger.info("✅ FINISH RERANK EVALUATION")
+    logger.info("FINISH RERANK EVALUATION")
     return results
 
 
@@ -238,4 +238,4 @@ if __name__ == "__main__":
     with open(FINAL_RESULT_FILE, "w", encoding="utf-8") as f:
         json.dump(eval_results, f, ensure_ascii=False, indent=2)
 
-    print("✅ Evaluation finished. Results saved.")
+    print("Evaluation finished. Results saved.")

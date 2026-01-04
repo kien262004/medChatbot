@@ -10,13 +10,44 @@ from ..core.structure import SummarizeQuery
 env_path = os.path.join(os.path.dirname(__file__), "../../.env")
 load_dotenv(dotenv_path=env_path)
 
-def get_llm(type_model="gemini", temperature: float = 0.3):
-    if type_model == "gemini":
+def get_llm(type_model="gpt-4o-mini", temperature: float = 0.3):
+    """
+    Lấy LLM model theo loại được chỉ định.
+    
+    Args:
+        type_model: Loại model ("gpt", "gpt-4o", "gpt-4o-mini", "gemini", "openai-oss", "llama3", "qwen3")
+        temperature: Độ ngẫu nhiên của output (0.0 - 1.0)
+    
+    Returns:
+        ChatOpenAI hoặc ChatGoogleGenerativeAI instance
+    """
+    # GPT Models (OpenAI) - Mặc định
+    if type_model == "gpt" or type_model == "gpt-4o":
+        return ChatOpenAI(
+            model="gpt-4o",
+            openai_api_key=os.getenv("OPENAI_API_KEY"),
+            temperature=temperature,
+        )
+    elif type_model == "gpt-4o-mini":
+        return ChatOpenAI(
+            model="gpt-4o-mini",
+            openai_api_key=os.getenv("OPENAI_API_KEY"),
+            temperature=temperature,
+        )
+    elif type_model == "gpt-3.5":
+        return ChatOpenAI(
+            model="gpt-3.5-turbo",
+            openai_api_key=os.getenv("OPENAI_API_KEY"),
+            temperature=temperature,
+        )
+    # Gemini Models (Google)
+    elif type_model == "gemini":
         return ChatGoogleGenerativeAI(
             model="gemini-2.5-flash-lite",
             temperature=temperature,
             google_api_key=os.getenv("GOOGLE_API_KEY"),
         )
+    # Cerebras Models (OpenAI compatible)
     elif type_model == "openai-oss":
         return ChatOpenAI(
             model="gpt-oss-120b",
@@ -36,6 +67,13 @@ def get_llm(type_model="gemini", temperature: float = 0.3):
             model="qwen-3-32b",
             openai_api_base="https://api.cerebras.ai/v1",
             openai_api_key=os.getenv("CEREBRAS_API_KEY"),
+            temperature=temperature,
+        )
+    else:
+        # Fallback to GPT-4o-mini nếu không nhận ra model
+        return ChatOpenAI(
+            model="gpt-4o-mini",
+            openai_api_key=os.getenv("OPENAI_API_KEY"),
             temperature=temperature,
         )
 

@@ -9,13 +9,13 @@ DETAILS_DIR = "./data/details/"
 # Tạo thư mục details nếu chưa tồn tại
 os.makedirs(DETAILS_DIR, exist_ok=True)
 
-print("🚀 Bắt đầu crawl thông tin chi tiết thuốc...")
+print("Bat dau crawl thong tin chi tiet thuoc...")
 
 try:
     # Kiểm tra thư mục urls có tồn tại không
     if not os.path.exists(URL_DIR):
-        print(f"❌ Thư mục {URL_DIR} không tồn tại!")
-        print("💡 Vui lòng chạy 'python get_url.py' trước để thu thập danh sách URL.")
+        print(f"[ERROR] Thu muc {URL_DIR} khong ton tai!")
+        print("Vui long chay 'python get_url.py' truoc de thu thap danh sach URL.")
         exit(1)
     
     # Lấy danh sách các file trong thư mục urls
@@ -25,11 +25,11 @@ try:
     txt_files = [f for f in list_catalog if f.endswith('.txt')]
     
     if not txt_files:
-        print(f"❌ Không tìm thấy file .txt nào trong thư mục {URL_DIR}")
-        print("💡 Vui lòng chạy 'python get_url.py' trước để thu thập danh sách URL.")
+        print(f"[ERROR] Khong tim thay file .txt nao trong thu muc {URL_DIR}")
+        print("Vui long chay 'python get_url.py' truoc de thu thap danh sach URL.")
         exit(1)
     
-    print(f"✅ Tìm thấy {len(txt_files)} danh mục để xử lý\n")
+    print(f"Tim thay {len(txt_files)} danh muc de xu ly\n")
     
     list_catalog = txt_files
     
@@ -47,7 +47,7 @@ try:
         category_dir = os.path.join(DETAILS_DIR, name)
         os.makedirs(category_dir, exist_ok=True)
         
-        print(f"📂 Đang xử lý danh mục: {name}")
+        print(f"Dang xu ly danh muc: {name}")
         
         # Đọc và xử lý từng URL
         with open(file=os.path.join(URL_DIR, topic), mode="r", encoding="utf-8") as file:
@@ -61,11 +61,11 @@ try:
                     try:
                         crawl_drug_info(url=url, dest_dir=name)
                     except Exception as e:
-                        print(f"    ❌ Lỗi khi xử lý URL {url}: {str(e)}")
+                        print(f"    [ERROR] Loi khi xu ly URL {url}: {str(e)}")
     
-    print("\n🎉 Hoàn tất crawl thông tin chi tiết thuốc!")
+    print("\nHoan tat crawl thong tin chi tiet thuoc!")
 
 except Exception as e:
-    print(f"❌ Lỗi: {str(e)}")
+    print(f"[ERROR] Loi: {str(e)}")
 
 

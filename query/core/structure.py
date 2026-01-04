@@ -53,6 +53,7 @@ class FinalAnswer(BaseModel):
     answer: str = Field(..., description="The final answer to the user's query")
     sources: list[str] = Field(..., description="List of sources used")
     confidence: float = Field(..., description="Confidence score from 0.0 to 1.0")
+    steps: Optional[list[str]] = Field(default=None, description="List of processing steps")
     
 
 class FaithfulnessEval(BaseModel):
