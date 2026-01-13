@@ -1,11 +1,13 @@
 from query.store.store_pipeline import StorePipeline
+import cv2
 
 # =====================================================
 # TEST
 # =====================================================
 if __name__ == "__main__":
     store_pipeline = StorePipeline()
-    print(store_pipeline.query("Liệt kê các nhà cung cấp của nhà thuốc"))
+    res = store_pipeline.query("Vẽ thống kê số lần các nhà cung cấp của nhà thuốc")['image']
+    cv2.imwrite('image.jpg', res)
 # from query.medical_query_pipeline import MedicalQueryPipeline
 
 # # Khởi tạo pipeline RAG

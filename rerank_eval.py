@@ -7,17 +7,17 @@ from typing import List
 from langchain_core.prompts import ChatPromptTemplate
 
 from query.core import get_llm, get_embedding_model, get_cross_encoder
-from query.medical.medical_rag import MedicalRerankUpdateRAG
-from query.core import LLMEvalResult, SplitQueryEval
+from query.medical.medical_rag import MedicalRerankRAG
+from query.core import LLMEvalResult
 from query.prompt_templates import EVAL_PROMPT
 
 
 # =========================
 # CONFIG
 # =========================
-
-CHECKPOINT_FILE = "eval_results_rerank_update_checkpoint.json"
-FINAL_RESULT_FILE = "eval_results_rerank_update.json"
+file = 'about_1_drug'
+CHECKPOINT_FILE = f"result/rerank_u/{file}_checkoint.json"
+FINAL_RESULT_FILE = f"result/rerank_u/{file}.json"
 
 
 # =========================
@@ -45,14 +45,19 @@ class EvalData:
             yield item
 
 
-
 # =========================
 # Metrics: Retrieval
 # =========================
 
 def recall_at_k(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
-    return float(any(rid in retrieved_ids for rid in relevant_ids))
-
+    """
+    Standard recall@k = |Retrieved ∩ Relevant| / |Relevant|
+    """
+    if not relevant_ids:
+        return 0.0
+    retrieved = set(retrieved_ids)
+    relevant = set(relevant_ids)
+    return len(retrieved & relevant) / len(relevant)
 
 def precision_at_k(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
     if not retrieved_ids:
@@ -65,7 +70,6 @@ def mrr(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
         if rid in relevant_ids:
             return 1.0 / (i + 1)
     return 0.0
-
 
 # =========================
 # Main Evaluation Pipeline
@@ -95,12 +99,14 @@ def evaluate_rag(
 
     # 🔹 Answer LLM (TEXT ONLY)
     answer_llm = get_llm("llama3")
-    rephrase_llm = get_llm('qwen3').with_structured_output(SplitQueryEval)
 
     # 🔹 Retrieval + Rerank
     embedding_model = get_embedding_model()
     reranking_model = get_cross_encoder()
-    
+    medical_rag = MedicalRerankRAG(
+        embedder=embedding_model,
+        reranker=reranking_model,
+    )
 
     # 🔹 Eval LLM (structured output OK)
     eval_llm = (
@@ -111,11 +117,6 @@ def evaluate_rag(
     eval_data = EvalData(eval_path)
 
     # ===== PROMPTS =====
-    
-    rephrase_prompt = ChatPromptTemplate.from_messages([
-        ("system", "Bạn là chuyên gia Phân tích câu. Hãy viết lại câu của user, nếu cần thiết phân tách thành các câu để mỗi nội dung riêng biệt sẽ trong 1 câu"),
-        ("human", "Câu hỏi: {query}")
-    ])
 
     answer_prompt = ChatPromptTemplate.from_messages([
         ("system", "Bạn là trợ lý y khoa. Chỉ sử dụng thông tin trong ngữ cảnh."),
@@ -131,16 +132,10 @@ def evaluate_rag(
         ("system", "Bạn là chuyên gia đánh giá hệ thống hỏi–đáp y khoa."),
         ("human", EVAL_PROMPT)
     ])
-    
-    rephrase_chain = rephrase_prompt | rephrase_llm
+
     answer_chain = answer_prompt | answer_llm
     eval_chain = eval_prompt | eval_llm
 
-    medical_rag = MedicalRerankUpdateRAG(
-        embedder=embedding_model,
-        reranker=reranking_model,
-        chain=rephrase_chain
-    )
     # ===== MAIN LOOP =====
 
     for idx, sample in enumerate(eval_data):
@@ -158,6 +153,7 @@ def evaluate_rag(
         try:
             # ---- 1. RETRIEVAL + RERANK ----
             logger.info("[STAGE 1] Retrieval + Rerank")
+
             hits = medical_rag.query(query, limit1=k1, limit2=k2)
             time.sleep(1)  # giảm áp lực vector DB
 
@@ -238,7 +234,7 @@ def evaluate_rag(
 
 if __name__ == "__main__":
     eval_results = evaluate_rag(
-        eval_path="data/hybrid_eval_set_openai.json",
+        eval_path=f"data/{file}.json",
         k1=20,
         k2=5,
         sleeping_time=10,

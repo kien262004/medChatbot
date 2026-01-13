@@ -126,62 +126,33 @@ class MedicalRerankUpdateRAG:
     # -------------------------
     # 3. Main query
     # -------------------------
-    def query(self, query: str, limit1, limit2):
+    def query(self, query: str, limit1, limit2, logging=None):
         
         res = self.chain.invoke({
             'query': query
         })
         queries = res.queries
+        set_id = set()
         hits = []
-        for q in queries:
-            hits.extend(self.retrieve(q, limit=limit1))
 
+        for q in queries:
+            res_1 = self.retrieve(q, limit=limit1)
+
+            # chỉ lấy hit chưa xuất hiện
+            new_hits = [h for h in res_1 if h.id not in set_id]
+
+            # cập nhật set id
+            set_id.update(h.id for h in new_hits)
+
+            # thêm vào hits
+            hits.extend(new_hits)
+
+
+        if logging is not None:
+            texts = '\n'.join([h.payload["text"] for h in hits])
+            logger.info(f"[RAG] {texts}")
         if not hits:
             return []
 
         reranked_hits = self.rerank(query, hits, limit2)
         return  reranked_hits
-        self.limit = 5
-        self._check_collection_exists()
-        
-    def _check_collection_exists(self):
-        """Kiểm tra xem collection có tồn tại không."""
-        try:
-            collections = self.rag_client.get_collections()
-            collection_names = [col.name for col in collections.collections]
-            if self.collection_name not in collection_names:
-                logger.warning(
-                    f"Collection '{self.collection_name}' không tồn tại trong Qdrant. "
-                    f"Các collection có sẵn: {collection_names}. "
-                    "Hệ thống sẽ fallback sang web search khi RAG không khả dụng."
-                )
-        except Exception as e:
-            logger.warning(f"Không thể kiểm tra collections: {e}. Hệ thống sẽ fallback sang web search.")
-        
-    def query(self, query: str):
-        """
-        Query RAG database.
-        
-        Returns:
-            List[ScoredPoint]: Danh sách kết quả tìm kiếm, hoặc empty list nếu có lỗi
-        """
-        try:
-            embeddings = self.model.encode([query], convert_to_numpy=True).tolist()[0]
-            hits = self.rag_client.search(
-                collection_name=self.collection_name,
-                query_vector=embeddings,
-                limit=self.limit
-            )
-            return hits
-        except UnexpectedResponse as e:
-            if "doesn't exist" in str(e) or "404" in str(e):
-                logger.warning(
-                    f"Collection '{self.collection_name}' không tồn tại. "
-                    "Vui lòng tạo collection hoặc cập nhật dữ liệu RAG."
-                )
-            else:
-                logger.error(f"Lỗi khi query RAG: {e}")
-            return []
-        except Exception as e:
-            logger.error(f"Lỗi không mong đợi khi query RAG: {e}")
-            return []

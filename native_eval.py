@@ -1,13 +1,13 @@
 import json
-import os
 import time
+import os
 import logging
-from typing import List
+from typing import List, Dict
 
 from langchain_core.prompts import ChatPromptTemplate
 
-from query.core import get_llm, get_embedding_model, get_cross_encoder
-from query.medical.medical_rag import MedicalRerankRAG
+from query.core import get_llm, get_embedding_model
+from query.medical.medical_rag import MedicalNativeRAG
 from query.core import LLMEvalResult
 from query.prompt_templates import EVAL_PROMPT
 
@@ -15,9 +15,9 @@ from query.prompt_templates import EVAL_PROMPT
 # =========================
 # CONFIG
 # =========================
-
-CHECKPOINT_FILE = "eval_results_C_rerank_checkpoint.json"
-FINAL_RESULT_FILE = "eval_results_C_rerank.json"
+file = 'comprehensive_1_drug'
+CHECKPOINT_FILE = f"result/navie_uw/{file}_checkpoint.json"
+FINAL_RESULT_FILE = f"result/navie_uw/{file}.json"
 
 
 # =========================
@@ -28,7 +28,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
-logger = logging.getLogger("rag-eval-rerank")
+logger = logging.getLogger("rag-eval")
 
 
 # =========================
@@ -50,7 +50,14 @@ class EvalData:
 # =========================
 
 def recall_at_k(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
-    return float(any(rid in retrieved_ids for rid in relevant_ids))
+    """
+    Standard recall@k = |Retrieved ∩ Relevant| / |Relevant|
+    """
+    if not relevant_ids:
+        return 0.0
+    retrieved = set(retrieved_ids)
+    relevant = set(relevant_ids)
+    return len(retrieved & relevant) / len(relevant)
 
 
 def precision_at_k(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
@@ -72,11 +79,11 @@ def mrr(retrieved_ids: List[str], relevant_ids: List[str]) -> float:
 
 def evaluate_rag(
     eval_path: str,
-    k1: int = 20,
-    k2: int = 5,
+    k: int = 5,
     sleeping_time: int = 10,
 ):
-    logger.info("🚀 START RERANK EVALUATION")
+    logger.info("🚀 START evaluate_rag")
+    logger.info(f"Eval file: {eval_path} | k={k}")
 
     # ===== LOAD CHECKPOINT =====
     if os.path.exists(CHECKPOINT_FILE):
@@ -90,26 +97,21 @@ def evaluate_rag(
         logger.info("🆕 No checkpoint found, start fresh")
 
     # ===== INIT MODELS =====
-    logger.info("[INIT] Load models")
+    logger.info("[INIT] Load LLMs & models")
 
-    # 🔹 Answer LLM (TEXT ONLY)
+    # 🔹 Answer LLM: TEXT ONLY (NO structured output)
     answer_llm = get_llm("llama3")
 
-    # 🔹 Retrieval + Rerank
     embedding_model = get_embedding_model()
-    reranking_model = get_cross_encoder()
-    medical_rag = MedicalRerankRAG(
-        embedder=embedding_model,
-        reranker=reranking_model,
-    )
+    medical_rag = MedicalNativeRAG(embedder=embedding_model)
 
-    # 🔹 Eval LLM (structured output OK)
+    eval_data = EvalData(eval_path)
+
+    # 🔹 Eval LLM: structured output (OK)
     eval_llm = (
         get_llm("openai-oss", temperature=0.0)
         .with_structured_output(LLMEvalResult)
     )
-
-    eval_data = EvalData(eval_path)
 
     # ===== PROMPTS =====
 
@@ -146,11 +148,11 @@ def evaluate_rag(
         logger.info(f"[QUERY] {query}")
 
         try:
-            # ---- 1. RETRIEVAL + RERANK ----
-            logger.info("[STAGE 1] Retrieval + Rerank")
+            # ---- 1. RETRIEVAL ----
+            logger.info("[STAGE 1] Retrieval")
 
-            hits = medical_rag.query(query, limit1=k1, limit2=k2)
-            time.sleep(1)  # giảm áp lực vector DB
+            hits = medical_rag.query(query, limit=k)
+            time.sleep(1)  # giảm áp lực Qdrant
 
             retrieved_ids = [hit.id for hit in hits]
             context = "\n\n".join(hit.payload["text"] for hit in hits)
@@ -163,7 +165,7 @@ def evaluate_rag(
 
             logger.info(f"[RETRIEVAL METRIC] {retrieval_metrics}")
 
-            # ---- 2. ANSWER GENERATION ----
+            # ---- 2. GENERATION ----
             logger.info("[STAGE 2] Answer Generation")
 
             answer_msg = answer_chain.invoke({
@@ -174,7 +176,7 @@ def evaluate_rag(
 
             logger.info(f"[ANSWER] {answer_text}")
 
-            # ---- 3. LLM JUDGE ----
+            # ---- 3. EVALUATION ----
             logger.info("[STAGE 3] LLM-based Evaluation")
 
             results_eval = eval_chain.invoke({
@@ -219,7 +221,7 @@ def evaluate_rag(
             logger.info("➡️ Skip this sample and continue")
             continue
 
-    logger.info("✅ FINISH RERANK EVALUATION")
+    logger.info("✅ FINISH evaluate_rag")
     return results
 
 
@@ -229,9 +231,8 @@ def evaluate_rag(
 
 if __name__ == "__main__":
     eval_results = evaluate_rag(
-        eval_path="data/comparison_eval_set_fixed.json",
-        k1=20,
-        k2=5,
+        eval_path=f"data/{file}.json",
+        k=5,
         sleeping_time=10,
     )
 
