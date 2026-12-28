@@ -24,7 +24,7 @@ ENV/
 # =========================
 .env
 .env.*
-!.env.example  # (giữ file mẫu nếu bạn tạo)
+!.env.example
 
 # =========================
 # OS files
@@ -33,7 +33,7 @@ ENV/
 Thumbs.db
 
 # =========================
-# Jupyter & VSCode
+# Jupyter & IDE
 # =========================
 .ipynb_checkpoints/
 .vscode/
@@ -56,17 +56,17 @@ __pypackages__/
 *.ckpt
 *.pkl
 *.jsonl
-*.db
 chroma/
 faiss_index/
 
 # =========================
-# Local credentials / keys
+# Local credentials / keys & outputs
 # =========================
 service-account.json
 credentials.json
-result/*
 *.key
 *.pem
+result/
+output/
 sqlite-db/data/*
-splite-db/database/*
+sqlite-db/database/*

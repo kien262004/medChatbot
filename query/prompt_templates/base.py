@@ -76,12 +76,7 @@ Nguyên tắc:
 - Đảm bảo thông tin chính xác và đầy đủ
 - Cung cấp nguồn tham khảo nếu có
 - Sử dụng ngôn ngữ phù hợp với người dùng Việt Nam
-
-Hãy trả lời theo ĐÚNG JSON format:
-{{
-  "answer": "...",
-  "source": "trích dẫn ngắn từ ngữ cảnh"
-}}
+- Đánh giá độ tin cậy (confidence) từ 0.0 đến 1.0 dựa trên mức độ đầy đủ và rõ ràng của thông tin
 """
 
 FINAL_ANSWER_HUMAN_PROMPT = """Hãy trình bày câu trả lời sau đây một cách rõ ràng và chuyên nghiệp cho người dùng:

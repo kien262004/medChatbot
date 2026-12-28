@@ -1,19 +1,18 @@
-from init import (import_suppliers,
-                  import_medicines,
-                  import_imports,
-                  import_inventory,
-                  import_import_items,
-                  _init_db,
-                  test)
+"""Initialize the SQLite pharmacy warehouse database from CSV files."""
+
 from pprint import pprint
 import sqlite3
 
-conn = sqlite3.connect("../database/drug-warehouse.db")
+from init import DATABASE_DIR, DEFAULT_DB_FILE, import_all_tables, init_db, preview_query
 
-_init_db(conn=conn)
-import_suppliers(conn=conn)
-import_medicines(conn=conn)
-import_imports(conn=conn)
-import_import_items(conn=conn)
-import_inventory(conn=conn)
-pprint(test(conn, "select * from inventory"))
+
+def main() -> None:
+    DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(DEFAULT_DB_FILE) as conn:
+        init_db(conn)
+        import_all_tables(conn)
+        pprint(preview_query(conn, "SELECT * FROM inventory"))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,14 +1,31 @@
-from dotenv import load_dotenv, dotenv_values
+"""Centralized configuration and environment loading for medChatbot."""
+
+from pathlib import Path
 import os
+from dotenv import load_dotenv
 
-# Xác định đường dẫn file .env
-dotenv_path = os.path.join(os.path.dirname(__file__), "../../.env")
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+ENV_PATH = BASE_DIR / ".env"
+DEFAULT_DB_PATH = BASE_DIR / "sqlite-db" / "database" / "drug-warehouse.db"
 
-# Load toàn bộ biến từ file .env
-env_vars = dotenv_values(dotenv_path)
 
-# Đưa toàn bộ biến này vào os.environ (tự động cập nhật tất cả)
-for key, value in env_vars.items():
-    os.environ[key] = value
+def load_env() -> None:
+    """Load environment variables from the project root .env file if present."""
+    if ENV_PATH.exists():
+        load_dotenv(dotenv_path=ENV_PATH)
+    else:
+        load_dotenv()
 
-print(f"Loaded {len(env_vars)} environment variables from: {dotenv_path}")
+
+load_env()
+
+
+def get_env(key: str, default: str | None = None, required: bool = False) -> str | None:
+    """Read an environment variable with optional requirement check."""
+    value = os.getenv(key, default)
+    if required and not value:
+        raise ValueError(
+            f"Biến môi trường '{key}' chưa được cấu hình. "
+            f"Vui lòng tạo file .env từ .env.example tại {BASE_DIR}"
+        )
+    return value
